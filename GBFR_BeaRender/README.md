@@ -2,7 +2,7 @@
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and parameter variations are built in.
 
-Version 1.0.0 · by GBFR
+Version 1.0.1 · by GBFR
 
 ## Requirements
 
@@ -83,7 +83,7 @@ Shortcuts work while the BeaRender window has focus. On macOS read **Cmd** for C
 | Ctrl+Shift+Z or Ctrl+Y | Redo |
 | Esc | Close the window |
 
-**Global shortcuts (any window).** Assign your own keys to the four helper scripts in REAPER's action list: `GBFR_BeaRender Preview`, `GBFR_BeaRender Render`, `GBFR_BeaRender Next Clip`, `GBFR_BeaRender Previous Clip`. The window tooltips then show your keys.
+**Global shortcuts (any window).** Assign your own keys to the four helper scripts in REAPER's action list: `GBFR_BeaRender - Preview`, `GBFR_BeaRender - Render`, `GBFR_BeaRender - Next Clip`, `GBFR_BeaRender - Previous Clip`. The window tooltips then show your keys.
 
 ### Current FX list
 

@@ -1,13 +1,14 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.0
+-- @version 1.0.1
 -- @changelog
+--   1.0.1 Helper scripts renamed to "GBFR_BeaRender - Render" etc. in the action list; toolbar icons added
 --   1.0.0 First release
 -- @provides
---   [main] GBFR_BeaRender Preview.lua
---   [main] GBFR_BeaRender Render.lua
---   [main] GBFR_BeaRender Next Clip.lua
---   [main] GBFR_BeaRender Previous Clip.lua
+--   [main] GBFR_BeaRender - Preview.lua
+--   [main] GBFR_BeaRender - Render.lua
+--   [main] GBFR_BeaRender - Next Clip.lua
+--   [main] GBFR_BeaRender - Previous Clip.lua
 --   [nomain] BeaRender/*.lua
 --   [nomain] BeaRender/img/*.png
 --   [nomain] BeaRender/fonts/*

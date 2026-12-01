@@ -65,8 +65,8 @@ function refreshKeys()
   local now = r.time_precise()
   if now - KEYS.t < 3 then return end
   KEYS.t = now
-  KEYS.preview = shortcutOf("preview", "GBFR_BeaRender Preview.lua") or K("Ctrl+Space")
-  KEYS.render = shortcutOf("render", "GBFR_BeaRender Render.lua") or "Enter"
+  KEYS.preview = shortcutOf("preview", "GBFR_BeaRender - Preview.lua") or K("Ctrl+Space")
+  KEYS.render = shortcutOf("render", "GBFR_BeaRender - Render.lua") or "Enter"
   if not (KEYS.ids.preview and KEYS.ids.render) and now - KEYS.scanT > 60 then KEYS.scanT = now end
   TIPS.preview = TIP_PREVIEW .. "|" .. KEYS.preview .. "=Start / stop"
   TIPS.render = TIP_RENDER .. "|" .. KEYS.render .. "=Render"
