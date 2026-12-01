@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 
@@ -184,7 +184,7 @@ end
 
 -- Folder items (NVK folder items and the like): an item on a folder track, selected together with items of the
 -- tracks inside that folder that lie under it. Selecting the folder item selects its children too, so by default only the
--- children are processed; Result > "Folder, new track" renders the folder item itself instead.
+-- children are processed; Process > Folder mixes the folder down and processes that mix instead.
 function selectedWork()
   local n = r.CountSelectedMediaItems(0)
   local all = {}
@@ -225,7 +225,7 @@ end
 -- the items a render or a preview works on: the children (or plain items), or the folder items themselves
 function workItems()
   local kids, folders, isFolder = selectedWork()
-  if cfg.out == 5 and #folders > 0 then return folders, folders, isFolder end
+  if cfg.proc == 3 and #folders > 0 then return folders, folders, isFolder end
   return kids, folders, isFolder
 end
 

@@ -868,6 +868,7 @@ function drawBody()
     return dropdown("##proc", {
       { "Clip by clip", "Each item is processed on its own.", "Clip" },
       { "Selection", "Items on the same track are processed as one continuous file, then split back. Good for denoise or reverbs across cuts." },
+      { "Folder", "A folder item (NVK) is selected: the whole folder is mixed down and the chain works on that mix, on a new track. Without a folder item: the selected tracks are mixed down over the time selection.", "Folder" },
     }, cfg.proc, l)
   end, 1)
   at3(1, 0)

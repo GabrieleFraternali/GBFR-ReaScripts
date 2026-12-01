@@ -2,7 +2,7 @@
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and parameter variations are built in.
 
-Version 1.0.6 · by GBFR
+Version 1.0.7 · by GBFR
 
 ![GBFR BeaRender](images/screenshot.png)
 
@@ -46,11 +46,11 @@ Your original take stays untouched. Ctrl+Z (Cmd+Z on macOS) undoes a whole rende
 
 **Render**
 - *Process*: Clip by clip (each item on its own) or Selection (items on the same track as one continuous file, then split back; good for denoise and reverbs across cuts).
+- *Folder* (Process): with a folder item selected (for example an NVK folder item) the whole folder is mixed down first (REAPER's own stereo post-fader stem render) and the plugins work on that mix, on a new track after the folder; the folder and its children stay as they were. Without a folder item, the selected tracks are mixed down over the time selection. Normally, when a folder item is selected, BeaRender renders its children and ignores the folder item itself.
 - *Mode*: Normal, or Reverse + tail (reverse, process, reverse again: the tail plays before the sound; needs a manual Tail).
 - *Playlist*: Use new take (the render becomes the active take) or Keep source.
 - *Name*: Name [Chain] / Name_01 / Name [Chain] 01.
 - *Result*: Current item (new take) / New item right / New track (below the source track) / New track + mute original.
-- *Folder items* (for example NVK folder items): selecting a folder item selects its children too. BeaRender then renders the children, each on its own, and ignores the folder item. While a folder item is selected, *Result* offers one more choice, **Folder, new track**: the whole folder under the folder item is mixed down first (REAPER's own stereo post-fader stem render), the plugins work on that mix, and the result goes on a new track after the folder. The folder and its children are left as they were.
 
 **Channels** (strip under the tiles)
 - *Stereo*: the render keeps its channels.

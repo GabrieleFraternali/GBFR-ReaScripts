@@ -10,7 +10,7 @@ TIPS = {
   fxswitch = "Switch the whole chain on or off. Off turns yellow: in Preview you hear the dry sound for A/B.|Render needs the chain on.",
   search   = "Type to filter the chains.|Enter=Load the first match",
   rescan   = "Read the FXChains folder again after adding chains outside REAPER.",
-  process  = "How the selected items are processed.|Right-click=Reset",
+  process  = "How the selected items are processed. Folder mixes a folder (or the selected tracks in the time selection) down first.|Right-click=Reset",
   mode     = "Normal or reversed processing.|Right-click=Reset",
   use      = "Which take stays active after the render.|Right-click=Reset",
   handles  = "Extra audio rendered before and after each item, so you can still extend it after rendering.|Shift+drag=Fine;Ctrl+click=Type a value;Right-click=Reset to 1 s",
