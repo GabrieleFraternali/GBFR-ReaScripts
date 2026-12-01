@@ -2,7 +2,7 @@
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and parameter variations are built in.
 
-Version 1.0.5 · by GBFR
+Version 1.0.6 · by GBFR
 
 ![GBFR BeaRender](images/screenshot.png)
 
@@ -50,7 +50,7 @@ Your original take stays untouched. Ctrl+Z (Cmd+Z on macOS) undoes a whole rende
 - *Playlist*: Use new take (the render becomes the active take) or Keep source.
 - *Name*: Name [Chain] / Name_01 / Name [Chain] 01.
 - *Result*: Current item (new take) / New item right / New track (below the source track) / New track + mute original.
-- *Folder items* (for example NVK folder items): selecting a folder item selects its children too. BeaRender then renders the children and ignores the folder item. While a folder item is selected, *Result* offers one more choice, **Folder, new track**: the folder item itself is rendered and the result goes on a new track after the folder. The folder item needs audio of its own for this.
+- *Folder items* (for example NVK folder items): selecting a folder item selects its children too. BeaRender then renders the children, each on its own, and ignores the folder item. While a folder item is selected, *Result* offers one more choice, **Folder, new track**: the whole folder under the folder item is mixed down first (REAPER's own stereo post-fader stem render), the plugins work on that mix, and the result goes on a new track after the folder. The folder and its children are left as they were.
 
 **Channels** (strip under the tiles)
 - *Stereo*: the render keeps its channels.

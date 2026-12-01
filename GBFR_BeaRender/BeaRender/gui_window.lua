@@ -1000,7 +1000,7 @@ function drawBody()
     local info = status
     local col = C.ok
     -- messages that say a render could not start are written in red
-    local ERR = { "^Reverse needs", "^Reverse only works", "^No plugin", "^No items selected", "FX chain is off", "is offline", "^Render stopped", "^Could not" }
+    local ERR = { "^Reverse needs", "^Reverse only works", "^No plugin", "^No items selected", "^REAPER's stem", "^The folder mix", "FX chain is off", "is offline", "^Render stopped", "^Could not" }
     for _, pat in ipairs(ERR) do if info:find(pat) then col = 0xE5483DFF break end end
     if info == "" then
       col = C.text

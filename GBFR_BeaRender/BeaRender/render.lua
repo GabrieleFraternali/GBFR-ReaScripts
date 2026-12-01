@@ -431,7 +431,7 @@ OUT_OPTS = {
   { "New item right",    "The original item is left as it was; the render goes on the same track, right after it.", "Item right" },
   { "New track",         "The original item is left as it was; the render goes on a new track below it.", "New track" },
   { "New track + mute",  "Like New track, and the original item is muted so you hear only the render.", "Track+mute" },
-  { "Folder, new track", "Only with a folder item selected: the folder item itself is rendered (not its children) and the result goes on a new track after the folder.", "Folder" },
+  { "Folder, new track", "Only with a folder item selected: the whole folder is mixed down, the plugins work on that mix, and the result goes on a new track after the folder.", "Folder" },
 }
 -- the list the Result drop-down shows: the folder choice appears only while a folder item is selected
 function outOpts()
@@ -504,6 +504,82 @@ function redirectOutput(items, orig, startTakes)
   return newItems
 end
 
+-- Folder mix: renders what a folder track plays (its children together) under a folder item into one audio item on a
+-- new track after the folder, using REAPER's own "render selected area of tracks to stereo post-fader stem" action, so the
+-- plugins then work on the sum of the children and not on each child alone. Returns the new items, or nil and a message.
+local function findActionByName(part, avoid)
+  local sec = r.SectionFromUniqueID(0)
+  local i = 0
+  while true do
+    local id, name = r.kbd_enumerateActions(sec, i)
+    if not id or id == 0 then break end
+    if name and name:find(part, 1, true) and not (avoid and name:find(avoid, 1, true)) then return id end
+    i = i + 1
+  end
+end
+
+local function moveAfterFolder(stemTr, ftr)
+  local tracks = {}
+  for i = 0, r.CountTracks(0) - 1 do
+    local t = r.GetTrack(0, i)
+    if t ~= stemTr then tracks[#tracks + 1] = t end
+  end
+  local pos
+  for i, t in ipairs(tracks) do if t == ftr then pos = i break end end
+  if not pos then return end
+  local d, last = 1, pos
+  for i = pos + 1, #tracks do
+    d = d + r.GetMediaTrackInfo_Value(tracks[i], "I_FOLDERDEPTH")
+    last = i
+    if d <= 0 then break end
+  end
+  local nextTr = tracks[last + 1]
+  local before = r.CountTracks(0)
+  if nextTr then before = math.floor(r.GetMediaTrackInfo_Value(nextTr, "IP_TRACKNUMBER")) - 1 end
+  r.SetOnlyTrackSelected(stemTr)
+  r.ReorderSelectedTracks(before, 0)
+  r.SetMediaTrackInfo_Value(stemTr, "I_FOLDERDEPTH", 0)
+end
+
+local function makeFolderMix(folders)
+  local act = findActionByName("Render selected area of tracks to stereo post-fader stem tracks", "mono")
+  if not act then return nil, "REAPER's stem render action was not found" end
+  local ts, te = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
+  local selT = {}
+  for i = 0, r.CountSelectedTracks(0) - 1 do selT[#selT + 1] = r.GetSelectedTrack(0, i) end
+  local out = {}
+  for _, fi in ipairs(folders) do
+    local ftr = r.GetMediaItem_Track(fi)
+    local p0 = ipos(fi)
+    local muteBefore = r.GetMediaTrackInfo_Value(ftr, "B_MUTE")
+    local had = {}
+    for i = 0, r.CountTracks(0) - 1 do had[r.GetTrack(0, i)] = true end
+    r.GetSet_LoopTimeRange(true, false, p0, p0 + ilen(fi), false)
+    r.SetOnlyTrackSelected(ftr)
+    r.Main_OnCommand(act, 0)
+    r.SetMediaTrackInfo_Value(ftr, "B_MUTE", muteBefore)       -- the action mutes the original: put it back
+    local stemTr
+    for i = 0, r.CountTracks(0) - 1 do
+      local t = r.GetTrack(0, i)
+      if not had[t] then stemTr = t break end
+    end
+    local it = stemTr and r.CountTrackMediaItems(stemTr) > 0 and r.GetTrackMediaItem(stemTr, 0)
+    if not it then
+      r.GetSet_LoopTimeRange(true, false, ts, te, false)
+      return nil, "The folder mix could not be rendered"
+    end
+    moveAfterFolder(stemTr, ftr)
+    local _, nm = r.GetSetMediaTrackInfo_String(ftr, "P_NAME", "", false)
+    r.GetSetMediaTrackInfo_String(stemTr, "P_NAME", "BR " .. (nm ~= "" and nm or "folder"), true)
+    r.SetMediaTrackInfo_Value(stemTr, "B_MUTE", 0)
+    out[#out + 1] = it
+  end
+  r.GetSet_LoopTimeRange(true, false, ts, te, false)
+  r.SetOnlyTrackSelected(selT[1] or r.GetTrack(0, 0))
+  for i = 2, #selT do r.SetTrackSelected(selT[i], true) end
+  return out
+end
+
 function doRender()
   stopPreview()
   local holder = findHolder()
@@ -518,13 +594,28 @@ function doRender()
       if r.TrackFX_GetOffline(holder, i) then status = fxName(i) .. " is offline: put it online and render again" return end
     end
   end
-  local work = workItems()
+  local work, folderList = workItems()
   local nSel = #work
   if nSel == 0 then status = "No items selected" return end
   local reverse = (cfg.mode == 2)
   if reverse and cfg.tail <= 0 then status = "Reverse needs a manual Tail (above 0)" return end
   if reverse and cfg.proc == 2 then
     status = "Reverse only works in Clip by clip" return
+  end
+  -- folder mix: the folder item is replaced by the mix of its children, on a new track; the chain works on that
+  local folderMix = (cfg.out == 5 and #folderList > 0)
+  local OUTM = folderMix and 1 or cfg.out         -- where the render goes once the items are known
+  local undoOpen = false
+  if folderMix then
+    r.Undo_BeginBlock(); undoOpen = true
+    r.PreventUIRefresh(1)
+    local mix, err = makeFolderMix(work)
+    r.PreventUIRefresh(-1)
+    if not mix then
+      r.Undo_EndBlock("GBFR BeaRender: folder mix failed", -1)
+      status = err return
+    end
+    work = mix
   end
 
   local items, startTakes = {}, {}
@@ -541,7 +632,7 @@ function doRender()
     end
   end
   local orig = {}                                  -- state of every item before the render (for the other outputs)
-  if cfg.out > 1 then
+  if OUTM > 1 then
     for _, it in ipairs(items) do
       local _, ch = r.GetItemStateChunk(it, "", false)
       orig[it] = { chunk = ch, pos = ipos(it), len = ilen(it) }
@@ -551,7 +642,7 @@ function doRender()
   local tag = chainTag() .. (reverse and " rev" or "")
   local times = math.max(1, math.floor(cfg.times))
 
-  r.Undo_BeginBlock()
+  if not undoOpen then r.Undo_BeginBlock() end
   r.PreventUIRefresh(1)
   r.InsertTrackAtIndex(r.CountTracks(0), false)
   local tmp = r.GetTrack(0, r.CountTracks(0) - 1)
@@ -686,9 +777,9 @@ function doRender()
     end
   end
   local newItems = nil
-  if cfg.out > 1 then newItems = redirectOutput(items, orig, startTakes) end
+  if OUTM > 1 then newItems = redirectOutput(items, orig, startTakes) end
   -- Use in Playlist OFF: the source take becomes active again
-  if cfg.use ~= 1 and cfg.out == 1 then
+  if cfg.use ~= 1 and OUTM == 1 then
     for it, tk in pairs(startTakes) do
       if r.ValidatePtr(it, "MediaItem*") and tk and r.ValidatePtr(tk, "MediaItem_Take*") then
         r.SetActiveTake(tk)
@@ -712,9 +803,10 @@ function doRender()
   SLOT_BASE = nil
   if done > 0 then saveHistory(holder, tag .. ((times > 1) and (" x" .. times) or "")) end
   local skipped = #items - done
-  if done == 0 and cfg.out == 5 then status = "The folder item has no audio to render" return end
+  if done == 0 and folderMix then status = "The folder mix could not be processed" return end
   status = "Render" .. xs .. ": " .. done .. " item" .. (skipped > 0 and (", skipped " .. skipped) or "")
-  if cfg.out > 1 then status = status .. "  ·  " .. OUT_OPTS[cfg.out][3] end
+  if OUTM > 1 then status = status .. "  ·  " .. OUT_OPTS[OUTM][3] end
+  if folderMix then status = status .. "  ·  Folder mix" end
   if cfg.chMode and cfg.chMode > 1 and CH_OPTS[cfg.chMode] then status = status .. "  ·  " .. CH_OPTS[cfg.chMode] end
   if normFail then status = status .. "  ·  LUFS needs the SWS extension" end
   if varying then

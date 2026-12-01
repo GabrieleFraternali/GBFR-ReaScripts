@@ -1,8 +1,9 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.5
+-- @version 1.0.6
 -- @changelog
---   1.0.5 Folder items (NVK): selecting one renders its children; Result gets "Folder, new track" to render the folder item itself
+--   1.0.6 Result > "Folder, new track" mixes the folder down first, so the plugins work on the sum of the children
+--   1.0.5 Folder items (NVK): selecting one renders its children
 --   1.0.4 The dice and Chaos now move the gain of EQ bands (Gain-Band 2, Low Shelf Gain...); the overall gain stays untouched
 --   1.0.3 The dice and Chaos also skip plugin display options (OpenGL, animation, active, show ...)
 --   1.0.2 Scrollbar no longer covers the plugin rows; History arrow moved; the dice and Chaos leave plugin window settings (background, zoom, theme...) alone
