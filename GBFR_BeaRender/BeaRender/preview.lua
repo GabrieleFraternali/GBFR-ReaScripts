@@ -108,8 +108,17 @@ function stopPreview()
   if pv.copies then removePreviewCopies(pv.holder) end
   r.SetProjExtState(0, SECTION, "pv_state", "")
   for _, e in ipairs(pv.items) do
-    if r.ValidatePtr(e.item, "MediaItem*") and r.ValidatePtr(e.track, "MediaTrack*") then
+    if not e.stay and r.ValidatePtr(e.item, "MediaItem*") and r.ValidatePtr(e.track, "MediaTrack*") then
       r.MoveMediaItemToTrack(e.item, e.track)
+    end
+  end
+  for _, sd in ipairs(pv.sends or {}) do          -- Folder: temporary send removed, the folder as it was
+    if r.ValidatePtr(sd.tr, "MediaTrack*") then
+      for i = r.GetTrackNumSends(sd.tr, 0) - 1, 0, -1 do
+        if r.GetTrackSendInfo_Value(sd.tr, 0, i, "P_DESTTRACK") == pv.holder then r.RemoveTrackSend(sd.tr, 0, i) break end
+      end
+      r.SetMediaTrackInfo_Value(sd.tr, "B_MAINSEND", sd.main)
+      r.SetMediaTrackInfo_Value(sd.tr, "I_SOLO", sd.solo)
     end
   end
   local h = pv.holder
@@ -133,9 +142,11 @@ function startPreview()
   if cfg.mode == 2 then status = "Preview is off in Reverse + tail mode" return end
   local h = findHolder()
   if not h or r.TrackFX_GetCount(h) == 0 then status = "No plugin loaded" return end
-  -- Folder: the folder item has no audio, so the children are played together on the plugin track (they sum there),
-  -- which is the mix the chain will work on (without the children's own track plugins and the folder's)
-  local work = selectedWork()
+  -- Folder: the folder item has no audio. The folder track plays as it is (children, their plugins, the folder's own)
+  -- and a temporary send brings it to the plugin track, so the chain works on the real mix.
+  local kids, folders = selectedWork()
+  local fmode = (cfg.proc == 3 and #folders > 0)
+  local work = fmode and folders or kids
   local n = #work
   if n == 0 then status = "No items selected" return end
   if r.GetPlayState() & 1 == 1 then r.OnStopButton() end
@@ -153,7 +164,7 @@ function startPreview()
   r.PreventUIRefresh(1)
   for i = 1, n do
     local it = work[i]
-    pv.items[#pv.items + 1] = { item = it, track = r.GetMediaItem_Track(it) }
+    pv.items[#pv.items + 1] = { item = it, track = r.GetMediaItem_Track(it), stay = fmode }
     s = math.min(s, ipos(it))
     e = math.max(e, ipos(it) + ilen(it))
   end
@@ -164,9 +175,25 @@ function startPreview()
     if type(ig) == "string" and ig ~= "" and type(tg) == "string" then mem[#mem + 1] = ig .. "=" .. tg end
   end
   r.SetProjExtState(0, SECTION, "pv_state", table.concat(mem, ";"))
-  for _, en in ipairs(pv.items) do r.MoveMediaItemToTrack(en.item, h) end
+  for _, en in ipairs(pv.items) do if not en.stay then r.MoveMediaItemToTrack(en.item, h) end end
   r.SetMediaTrackInfo_Value(h, "I_SOLO", 1)
   r.SetMediaTrackInfo_Value(h, "B_MAINSEND", 1)
+  pv.sends = {}
+  if fmode then
+    local seen = {}
+    for _, en in ipairs(pv.items) do
+      local ft = en.track
+      if not seen[ft] and ft ~= h then
+        seen[ft] = true
+        if r.CreateTrackSend(ft, h) >= 0 then
+          pv.sends[#pv.sends + 1] = { tr = ft, main = r.GetMediaTrackInfo_Value(ft, "B_MAINSEND"),
+                                      solo = r.GetMediaTrackInfo_Value(ft, "I_SOLO") }
+          r.SetMediaTrackInfo_Value(ft, "B_MAINSEND", 0)     -- the folder is heard only through the chain
+          r.SetMediaTrackInfo_Value(ft, "I_SOLO", 1)         -- soloed with its children
+        end
+      end
+    end
+  end
   -- Repeat above 1 (and Chaos off, Normal mode): the chain is repeated, live
   local times = math.max(1, math.floor(cfg.times))
   local capped = times > PV_MAX

@@ -2,7 +2,7 @@
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and parameter variations are built in.
 
-Version 1.0.14 · by GBFR
+Version 1.0.15 · by GBFR
 
 ![GBFR BeaRender](images/screenshot.png)
 
