@@ -133,7 +133,9 @@ function startPreview()
   if cfg.mode == 2 then status = "Preview is off in Reverse + tail mode" return end
   local h = findHolder()
   if not h or r.TrackFX_GetCount(h) == 0 then status = "No plugin loaded" return end
-  local work = workItems()
+  -- Folder: the folder item has no audio, so the children are played together on the plugin track (they sum there),
+  -- which is the mix the chain will work on (without the children's own track plugins and the folder's)
+  local work = selectedWork()
   local n = #work
   if n == 0 then status = "No items selected" return end
   if r.GetPlayState() & 1 == 1 then r.OnStopButton() end

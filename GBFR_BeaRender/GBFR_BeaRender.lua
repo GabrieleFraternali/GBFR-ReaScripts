@@ -1,7 +1,8 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.13
+-- @version 1.0.14
 -- @changelog
+--   1.0.14 Preview works with Process > Folder (plays the children together through the chain)
 --   1.0.13 Process: Clip by clip and Folder only (Selection removed for now)
 --   1.0.12 Process: Selection is back
 --   1.0.11 Process: Selection removed
