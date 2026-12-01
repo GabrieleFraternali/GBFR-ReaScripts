@@ -293,9 +293,15 @@ end
 
 -- custom scrollbars in the script's style: a slim rounded thumb that lights up on hover and drag.
 -- Every child window loses the native bar (NoScrollbar) and gets this one just before EndChild.
-SB = { drag = nil }
+SB = { drag = nil, has = {}, stack = {} }
+-- room to leave on the right of the rows while the list in front of us scrolls (the bar sits there)
+function sbRoom()
+  local id = SB.stack[#SB.stack]
+  return (id and SB.has[id]) and snap(px(8)) or 0
+end
 local function drawScrollbar(id)
   local smax = ImGui.GetScrollMaxY(ctx)
+  SB.has[id] = (smax and smax > 0.5) or false
   if not smax or smax <= 0.5 then return end
   local sy = ImGui.GetScrollY(ctx)
   local wx, wy = ImGui.GetWindowPos(ctx)
@@ -335,12 +341,12 @@ do
   local stack = {}
   ImGui.BeginChild = function(c, id, w, h, cf, wf)
     local vis = rawBegin(c, id, w, h, cf or 0, (wf or 0) | ImGui.WindowFlags_NoScrollbar)
-    if vis then stack[#stack + 1] = id end
+    if vis then stack[#stack + 1] = id; SB.stack[#SB.stack + 1] = id end
     return vis
   end
   ImGui.EndChild = function(c)
     local id = table.remove(stack)
-    if id then drawScrollbar(id) end
+    if id then drawScrollbar(id); table.remove(SB.stack) end
     return rawEnd(c)
   end
 end

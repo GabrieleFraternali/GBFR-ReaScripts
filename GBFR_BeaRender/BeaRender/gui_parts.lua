@@ -652,7 +652,7 @@ function drawVaryPanel()
         local k = view[vi]
         local on, locked = vpState(P, k)
         local x, y = ImGui.GetCursorScreenPos(ctx)
-        local rw = ImGui.GetContentRegionAvail(ctx)
+        local rw = ImGui.GetContentRegionAvail(ctx) - sbRoom()
         ImGui.PushID(ctx, k)
         if ImGui.Selectable(ctx, "##p", false, ImGui.SelectableFlags_None, rw, rowH) and not locked then
           vpSet(P, k, not on)
@@ -783,7 +783,7 @@ local function drawCurrentFxInner(w, h)
       k = 1 - (1 - k) ^ 3
       local sh = math.max(1, snap(rowH * k))
       local sx, sy = ImGui.GetCursorScreenPos(ctx)
-      local sw = ImGui.GetContentRegionAvail(ctx)
+      local sw = ImGui.GetContentRegionAvail(ctx) - sbRoom()
       ImGui.Dummy(ctx, sw, sh)
       local col = (U.drag and U.drag.copy) and C.warn or C.line
       local sr = math.min(snap(px(16)), sh / 2)
@@ -802,7 +802,7 @@ local function drawCurrentFxInner(w, h)
       if D and gap == i then slot() end
       local x, y = ImGui.GetCursorScreenPos(ctx)
       x, y = snap(x), snap(y)
-      local rw = ImGui.GetContentRegionAvail(ctx)
+      local rw = ImGui.GetContentRegionAvail(ctx) - sbRoom()
       local cw_ = rw                           -- the card; the shadow hangs below
       local enabled = r.TrackFX_GetEnabled(hld, i)
       local dragged = U.drag and U.drag.src == i and not U.drag.copy
@@ -1315,7 +1315,7 @@ function historyPopup(ax, ay, aw, ah)
         for k, e in ipairs(HIST.items) do
           local x, y = ImGui.GetCursorScreenPos(ctx)
           x, y = snap(x), snap(y)
-          local rw = ImGui.GetContentRegionAvail(ctx) - snap(px(3))
+          local rw = ImGui.GetContentRegionAvail(ctx) - snap(px(3)) - sbRoom()
           ImGui.PushID(ctx, k)
           if ImGui.Selectable(ctx, "##h", false, ImGui.SelectableFlags_None, rw, rowH) then
             historyClick(e)
@@ -1415,7 +1415,7 @@ function drawChains(w, h)
     for k, e in ipairs(U.matches) do
       local x, y = ImGui.GetCursorScreenPos(ctx)
       x, y = snap(x), snap(y)
-      local rw = ImGui.GetContentRegionAvail(ctx) - snap(px(3))
+      local rw = ImGui.GetContentRegionAvail(ctx) - snap(px(3)) - sbRoom()
       ImGui.PushID(ctx, k)
       if ImGui.Selectable(ctx, "##c", false, ImGui.SelectableFlags_None, rw, rowH) and not U.cdrag then chainClick(e) end
       listCard(dl, x, y, rw, rowH, ImGui.IsItemHovered(ctx))

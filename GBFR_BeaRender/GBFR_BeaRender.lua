@@ -1,7 +1,8 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.1
+-- @version 1.0.2
 -- @changelog
+--   1.0.2 Scrollbar no longer covers the plugin rows; History arrow moved; the dice and Chaos leave plugin window settings (background, zoom, theme...) alone
 --   1.0.1 Helper scripts renamed to "GBFR_BeaRender - Render" etc. in the action list; toolbar icons added
 --   1.0.0 First release
 -- @provides

@@ -145,7 +145,7 @@ function drawTabs()
       if i == 3 then
         -- the chevron follows the tab transform (rotation about the tab centre)
         local ca, sa = math.cos(T.ang), math.sin(T.ang)
-        local cx0, cy0 = x + w - px(24) - ccx, y + h / 2 - ccy
+        local cx0, cy0 = x + w - px(21) - ccx, y + h / 2 - ccy
         local cx1 = ccx + (cx0 * ca - cy0 * sa) * T.sc
         local cy1 = ccy + (cx0 * sa + cy0 * ca) * T.sc + T.ty
         histChevron(dl, cx1, cy1, isOn and C.inkT or (over and C.bright or C.dim), open)
@@ -157,14 +157,14 @@ function drawTabs()
       tiltPill(dl, x, y, w, h, -0.0436 * tv, 1 + 0.05 * tv, over and C.light or C.line, lift)
       local by = y - lift
       boxText(dl, x, by, (i == 3) and (w - px(17)) or w, h, C.inkT, lab, U.F.s14)
-      if i == 3 then histChevron(dl, x + w - px(20), by + h / 2, C.inkT, open) end
+      if i == 3 then histChevron(dl, x + w - px(17), by + h / 2, C.inkT, open) end
     else
       spring("tabon" .. i, 0, 260, 14)
       -- idle tab: rises 2 px and turns white on hover
       local lv = spring("tabup" .. i, over and 1 or 0, 420, 24)
       local ty = y - snap(px(2)) * lv
       boxText(dl, x, ty, (i == 3) and (w - px(17)) or w, h, over and C.bright or C.text, lab, U.F.s14)
-      if i == 3 then histChevron(dl, x + w - px(20), ty + h / 2, over and C.bright or C.dim, false) end
+      if i == 3 then histChevron(dl, x + w - px(17), ty + h / 2, over and C.bright or C.dim, false) end
     end
   end
   -- chain slots
