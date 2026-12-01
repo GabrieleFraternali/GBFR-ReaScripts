@@ -133,7 +133,8 @@ function startPreview()
   if cfg.mode == 2 then status = "Preview is off in Reverse + tail mode" return end
   local h = findHolder()
   if not h or r.TrackFX_GetCount(h) == 0 then status = "No plugin loaded" return end
-  local n = r.CountSelectedMediaItems(0)
+  local work = workItems()
+  local n = #work
   if n == 0 then status = "No items selected" return end
   if r.GetPlayState() & 1 == 1 then r.OnStopButton() end
 
@@ -148,8 +149,8 @@ function startPreview()
   }
   local s, e = math.huge, -math.huge
   r.PreventUIRefresh(1)
-  for i = 0, n - 1 do
-    local it = r.GetSelectedMediaItem(0, i)
+  for i = 1, n do
+    local it = work[i]
     pv.items[#pv.items + 1] = { item = it, track = r.GetMediaItem_Track(it) }
     s = math.min(s, ipos(it))
     e = math.max(e, ipos(it) + ilen(it))

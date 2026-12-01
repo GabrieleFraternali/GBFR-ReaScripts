@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 
@@ -182,18 +182,64 @@ function wetIndex(hld, i)
   return v
 end
 
+-- Folder items (NVK folder items and the like): an item on a folder track, selected together with items of the
+-- tracks inside that folder that lie under it. Selecting the folder item selects its children too, so by default only the
+-- children are processed; Result > "Folder, new track" renders the folder item itself instead.
+function selectedWork()
+  local n = r.CountSelectedMediaItems(0)
+  local all = {}
+  for k = 0, n - 1 do
+    local it = r.GetSelectedMediaItem(0, k)
+    if it then all[#all + 1] = it end
+  end
+  local folders, isFolder, nTr = {}, {}, nil
+  for _, it in ipairs(all) do
+    local tr = r.GetMediaItem_Track(it)
+    if tr and r.GetMediaTrackInfo_Value(tr, "I_FOLDERDEPTH") == 1 then
+      nTr = nTr or r.CountTracks(0)
+      local desc, d = {}, 1
+      for i = math.floor(r.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER")), nTr - 1 do
+        local t2 = r.GetTrack(0, i)
+        desc[t2] = true
+        d = d + r.GetMediaTrackInfo_Value(t2, "I_FOLDERDEPTH")
+        if d <= 0 then break end
+      end
+      local p0 = r.GetMediaItemInfo_Value(it, "D_POSITION")
+      local p1 = p0 + r.GetMediaItemInfo_Value(it, "D_LENGTH")
+      for _, o in ipairs(all) do
+        if o ~= it and desc[r.GetMediaItem_Track(o)] then
+          local q0 = r.GetMediaItemInfo_Value(o, "D_POSITION")
+          if q0 < p1 and q0 + r.GetMediaItemInfo_Value(o, "D_LENGTH") > p0 then
+            isFolder[it] = true; folders[#folders + 1] = it
+            break
+          end
+        end
+      end
+    end
+  end
+  local kids = {}
+  for _, it in ipairs(all) do if not isFolder[it] then kids[#kids + 1] = it end end
+  return kids, folders, isFolder
+end
+
+-- the items a render or a preview works on: the children (or plain items), or the folder items themselves
+function workItems()
+  local kids, folders, isFolder = selectedWork()
+  if cfg.out == 5 and #folders > 0 then return folders, folders, isFolder end
+  return kids, folders, isFolder
+end
+
 -- selected items: count and longest length, refreshed 5 times a second instead of every frame
-local SELC = { t = -1, n = 0, longest = 0 }
+local SELC = { t = -1, n = 0, longest = 0, folders = 0 }
 function selInfo()
   local now = r.time_precise()
   if now - SELC.t > 0.2 then
-    local n = r.CountSelectedMediaItems(0)
+    local work, folders = workItems()
     local lg = 0
-    for k = 0, math.min(n, 300) - 1 do
-      local it = r.GetSelectedMediaItem(0, k)
-      if it then lg = math.max(lg, r.GetMediaItemInfo_Value(it, "D_LENGTH")) end
+    for k = 1, math.min(#work, 300) do
+      lg = math.max(lg, r.GetMediaItemInfo_Value(work[k], "D_LENGTH"))
     end
-    SELC = { t = now, n = n, longest = lg }
+    SELC = { t = now, n = #work, longest = lg, folders = #folders }
   end
   return SELC
 end
