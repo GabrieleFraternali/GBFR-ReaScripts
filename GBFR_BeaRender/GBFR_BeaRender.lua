@@ -24,12 +24,11 @@
 --     "Save chain" writes FXChains/GBFR BeaRender/<name>.RfxChain; saved with settings
 --     it becomes a template (T) that also restores handles, tail, mode and options.
 --   - PREVIEW (Ctrl+Space): selected items through the chain, looped and soloed.
---   - RENDER (Enter): one new take per item; the source take keeps a bypassed,
---     offline copy of the plugins. Repeat renders N times keeping first and last take.
+--   - RENDER (Enter): one new take per item. Repeat renders N times keeping first and last take.
 --   - Clip by clip / Selection, Normal / Reverse + tail, Handles, Tail, Use in Playlist.
 --   - Dock / Undock from the header. Widen the window to scale the interface.
 --   - Custom logo: a square PNG named "GBFR_BeaRender_logo.png" next to this script.
---   Helper scripts for global shortcuts: "GBFR_BeaRender Preview.lua", "GBFR_BeaRender Render.lua".
+--   Helper scripts for global shortcuts: Preview, Render, Next Clip, Previous Clip.
 --   Files: this script + the folder "BeaRender" (modules) next to it.
 
 ---------------------------------------------------------------------------
