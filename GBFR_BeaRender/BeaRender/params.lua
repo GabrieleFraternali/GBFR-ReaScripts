@@ -6,9 +6,10 @@
 SKIP_NAMES = { "wet", "dry", "mix", "bypass", "delta", "output", "out gain", "outgain", "master",
                      "volume", "gain", "level", "trim", "input", "ceiling", "oversampl", "quality", "preset", "midi", "solo", "mute", "listen",
                      -- looks of the plugin window, not the sound
-                     "background", "bg ", "theme", "skin", "gui", "ui ", "interface", "zoom", "window", "font", "layout",
+                     "background", "bg ", "theme", "skin", "gui", "ui ", "interface", "zoom", "font", "layout",
                      "resize", "display", "dark mode", "language", "tooltip", "meter", "analyzer", "spectrum", "scope",
-                     "color scheme", "colour scheme", "color mode", "ui color" }
+                     "color scheme", "colour scheme", "color mode", "ui color",
+                     "opengl", "animation", "active", "show " }
 math.randomseed(math.floor(r.time_precise() * 1000) % 2147483647)
 
 -- Parameters the Chaos / dice leave alone: the built-in list above, changed by your own choices

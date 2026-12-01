@@ -2,7 +2,7 @@
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and parameter variations are built in.
 
-Version 1.0.2 · by GBFR
+Version 1.0.3 · by GBFR
 
 ![GBFR BeaRender](images/screenshot.png)
 
@@ -102,7 +102,7 @@ Shortcuts work while the BeaRender window has focus. On macOS read **Cmd** for C
 | Dry/wet knob: double-click or right-click | Back to 100 % |
 | Chaos symbol: click | Chaos on / off for this plugin |
 | Chaos symbol or dice: right-click | Choose which parameters the Chaos (and the dice) move |
-| Dice | Randomize the plugin's parameters (by the Chaos amount; mix, output, gain, level, trim, input, ceiling, bypass and the plugin window settings such as background, theme or zoom are never touched) |
+| Dice | Randomize the plugin's parameters (by the Chaos amount; mix, output, gain, level, trim, input, ceiling, bypass and the plugin window settings such as background, theme, color scheme, UI scale or zoom are never touched) |
 | **FX** switch | Turn the whole chain off for A/B in Preview |
 
 ### FX Chains and History
