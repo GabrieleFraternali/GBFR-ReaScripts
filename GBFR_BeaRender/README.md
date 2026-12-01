@@ -160,7 +160,7 @@ The `toolbar_icons` folder contains bear icons for a REAPER toolbar (normal, hov
 - `GBFR_BeaRender` for the main window
 - `GBFR_BeaRender_Render`, `GBFR_BeaRender_Preview`, `GBFR_BeaRender_Previous_Clip`, `GBFR_BeaRender_Next_Clip` for the helper scripts
 
-1. Copy the PNG files into the `Data/toolbar_icons` folder of your REAPER resource path (Options > Show REAPER resource path in explorer/finder).
+1. If you installed with ReaPack, the icons are already in place (Data/toolbar_icons). By hand: copy the `toolbar_icons` folder contents into the `Data/toolbar_icons` folder of your REAPER resource path (the 150 and 200 subfolders go with it).
 2. Add a button to a toolbar (right-click the toolbar > Customize toolbar > Add), choose the script action, then use "Icon/image" to pick the icon.
 
 ## License
