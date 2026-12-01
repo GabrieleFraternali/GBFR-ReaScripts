@@ -4,7 +4,7 @@
 ---------------------------------------------------------------------------
 -- parameters the dice never touches: mix, output level, bypass, and how the plugin window looks
 SKIP_NAMES = { "wet", "dry", "mix", "bypass", "delta", "output", "out gain", "outgain", "master",
-                     "volume", "gain", "level", "trim", "input", "ceiling", "oversampl", "quality", "preset", "midi", "solo", "mute", "listen",
+                     "volume", "level", "trim", "input", "ceiling", "oversampl", "quality", "preset", "midi", "solo", "mute", "listen",
                      -- looks of the plugin window, not the sound
                      "background", "bg ", "theme", "skin", "gui", "ui ", "interface", "zoom", "font", "layout",
                      "resize", "display", "dark mode", "language", "tooltip", "meter", "analyzer", "spectrum", "scope",
@@ -55,7 +55,23 @@ function lockedParams(hld, i)
 end
 
 -- built-in decision for parameter number p named nm (lower case): true = left alone
+-- a gain is a "band gain" (left to the dice) when it belongs to a band / filter of an EQ: Gain-Band 2, Low Shelf Gain, Gain 3...
+-- A plain Gain, Global Gain, Makeup, Pre / Post gain stays untouched (it would change the loudness of the render)
+local MASTER_GAIN = { "global", "master", "make", "pre", "post", "main", "total", "overall", "final", "output", "input", "in%f[%A]", "out%f[%A]" }
+local BAND_WORDS = { "band", "shelf", "bell", "peak", "notch", "low", "mid", "high", "bass", "treble", "lf", "hf", "lmf", "hmf", "%d" }
+local function isGainToSkip(nm)
+  if not nm:find("gain", 1, true) then return false end
+  for _, w in ipairs(MASTER_GAIN) do
+    if nm:find("%f[%a]" .. w) then return true end          -- whole words / word starts only ("gain 1" is not "in")
+  end
+  for _, w in ipairs(BAND_WORDS) do
+    if nm:find(w == "%d" and w or ("%f[%a]" .. w)) then return false end
+  end
+  return true
+end
+
 function defaultSkipped(nm)
+  if isGainToSkip(nm) then return true end
   for _, w in ipairs(SKIP_NAMES) do
     if nm:find(w, 1, true) then return true end
   end
