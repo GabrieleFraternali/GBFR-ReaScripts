@@ -868,7 +868,7 @@ function drawBody()
     return dropdown("##proc", {
       { "Clip by clip", "Each item is processed on its own.", "Clip" },
       { "Selection", "Items on the same track are processed as one continuous file, then split back. Good for denoise or reverbs across cuts." },
-      { "Folder", "A folder item (NVK) is selected: the whole folder is mixed down and the chain works on that mix, on a new track. Without a folder item: the selected tracks are mixed down over the time selection.", "Folder" },
+      { "Folder", "Select a folder item (NVK): the whole folder is mixed down and the chain works on that mix. The result is a single item on a new track; Result is fixed to New track.", "Folder" },
     }, cfg.proc, l)
   end, 1)
   at3(1, 0)
@@ -896,6 +896,10 @@ function drawBody()
   end, 1)
   at3(2, 1)
   cfg.out = labelled("Result", "outmode", function(l)
+    if cfg.proc == 3 then                         -- Folder: the result is always the new track made by the mixdown
+      dropdown("##outmode", { OUT_OPTS[3] }, 1, l)
+      return cfg.out
+    end
     local oo = outOpts()
     return dropdown("##outmode", oo, math.min(cfg.out, #oo), l)
   end, 1)

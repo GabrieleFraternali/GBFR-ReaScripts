@@ -566,47 +566,6 @@ local function makeFolderMix(folders)
   return out
 end
 
--- Mix of the selected tracks over the time selection (no folder item): a temporary track receives a send from every
--- selected track, and that track is rendered to a stereo stem, which is the sum.
-local function makeSelectionMix(holder)
-  local act = findActionByName("Render selected area of tracks to stereo post-fader stem tracks", "mono")
-  if not act then return nil, "REAPER's stem render action was not found" end
-  local ts, te = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
-  if not ts or te - ts < 0.001 then return nil, "Folder: select a folder item, or tracks and a time selection" end
-  local srcs, lastNum = {}, 0
-  for i = 0, r.CountSelectedTracks(0) - 1 do
-    local t = r.GetSelectedTrack(0, i)
-    if t ~= holder then
-      srcs[#srcs + 1] = t
-      lastNum = math.max(lastNum, math.floor(r.GetMediaTrackInfo_Value(t, "IP_TRACKNUMBER")))
-    end
-  end
-  if #srcs == 0 then return nil, "Folder: select a folder item, or tracks and a time selection" end
-  local had = {}
-  for i = 0, r.CountTracks(0) - 1 do had[r.GetTrack(0, i)] = true end
-  r.InsertTrackAtIndex(r.CountTracks(0), false)
-  local mixTr = r.GetTrack(0, r.CountTracks(0) - 1)
-  had[mixTr] = true
-  for _, t in ipairs(srcs) do r.CreateTrackSend(t, mixTr) end
-  r.SetOnlyTrackSelected(mixTr)
-  r.Main_OnCommand(act, 0)
-  local stemTr
-  for i = 0, r.CountTracks(0) - 1 do
-    local t = r.GetTrack(0, i)
-    if not had[t] then stemTr = t break end
-  end
-  r.DeleteTrack(mixTr)
-  local it = stemTr and r.CountTrackMediaItems(stemTr) > 0 and r.GetTrackMediaItem(stemTr, 0)
-  if not it then return nil, "The folder mix could not be rendered" end
-  r.SetOnlyTrackSelected(stemTr)
-  r.ReorderSelectedTracks(lastNum, 0)                    -- right below the last selected track
-  r.SetMediaTrackInfo_Value(stemTr, "I_FOLDERDEPTH", 0)
-  r.SetMediaTrackInfo_Value(stemTr, "B_MUTE", 0)
-  r.GetSetMediaTrackInfo_String(stemTr, "P_NAME", "BR mix", true)
-  for _, t in ipairs(srcs) do r.SetTrackSelected(t, true) end
-  return { it }
-end
-
 function doRender()
   stopPreview()
   local holder = findHolder()
@@ -623,7 +582,9 @@ function doRender()
   end
   local work, folderList = workItems()
   local nSel = #work
-  if nSel == 0 and cfg.proc ~= 3 then status = "No items selected" return end
+  if nSel == 0 then
+    status = (cfg.proc == 3) and "Folder: select a folder item" or "No items selected" return
+  end
   local reverse = (cfg.mode == 2)
   if reverse and cfg.tail <= 0 then status = "Reverse needs a manual Tail (above 0)" return end
   if reverse and cfg.proc == 2 then
@@ -636,8 +597,7 @@ function doRender()
   if folderMix then
     r.Undo_BeginBlock(); undoOpen = true
     r.PreventUIRefresh(1)
-    local mix, err
-    if #folderList > 0 then mix, err = makeFolderMix(work) else mix, err = makeSelectionMix(holder) end
+    local mix, err = makeFolderMix(work)
     r.PreventUIRefresh(-1)
     if not mix then
       r.Undo_EndBlock("GBFR BeaRender: folder mix failed", -1)
@@ -815,6 +775,22 @@ function doRender()
     end
   end
 
+  -- Folder: only the result stays on the stem track (the mixdown take it started from is removed)
+  if folderMix and done > 0 then
+    for it, st in pairs(startTakes) do
+      if r.ValidatePtr(it, "MediaItem*") and st and r.ValidatePtr(st, "MediaItem_Take*") and r.CountTakes(it) > 1 then
+        local last = r.GetTake(it, r.CountTakes(it) - 1)
+        r.SelectAllMediaItems(0, false)
+        r.SetMediaItemSelected(it, true)
+        r.SetActiveTake(st)
+        r.Main_OnCommand(40129, 0)                  -- Take: Delete active take from items
+        if r.ValidatePtr(it, "MediaItem*") then
+          local n = r.CountTakes(it)
+          if n > 0 then r.SetActiveTake(r.GetTake(it, n - 1)) end
+        end
+      end
+    end
+  end
   r.DeleteTrack(tmp)
   r.SelectAllMediaItems(0, false)
   for _, item in ipairs(newItems or items) do
