@@ -150,7 +150,7 @@ Theme (Midnight / Dark / Light), accent colour, zoom, font, *Keep the original t
 - *"ReaImGui is missing"*: install it from ReaPack and restart REAPER.
 - A render fails or a plugin is offline: the status line under the controls says why; plugins always go back to your settings.
 
-Bug reports: open an issue and say the version (shown in the header), your OS, the plugin and the exact steps.
+Bug reports and ideas: [open an issue](https://github.com/GabrieleFraternali/GBFR-ReaScripts/issues) and say the version (shown in the header), your OS, the plugin and the exact steps.
 
 ## Credits
 
@@ -168,4 +168,4 @@ The `toolbar_icons` folder contains bear icons for a REAPER toolbar (normal, hov
 
 ## License
 
-All rights reserved. See the [LICENSE](../LICENSE) of the repository.
+All rights reserved. See the [LICENSE](../LICENSE) of the repository. You are welcome to install and use the script for your own work; copying, modifying or redistributing it (or any part of it) needs my written permission.

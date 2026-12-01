@@ -16,4 +16,8 @@ Then *Browse packages* and install what you want. ReaPack updates the scripts wh
 
 ## License
 
-All rights reserved. See [LICENSE](LICENSE).
+All rights reserved. See [LICENSE](LICENSE). You are welcome to install and use the scripts for your own work; copying, modifying or redistributing them needs my written permission.
+
+## Feedback
+
+Bugs and ideas: [open an issue](https://github.com/GabrieleFraternali/GBFR-ReaScripts/issues) and say the script, its version, your OS and the steps to reproduce.
