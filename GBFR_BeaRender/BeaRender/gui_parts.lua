@@ -373,35 +373,27 @@ function drawHeader(W)
     ImGui.PopFont(ctx)
     tx = snap(tx + w_)
   end
-  if sprOn() then
-    -- Lab: the two title pieces are pictures (stroke + shadow baked); the version is plain text
-    local k = px(1)
-    local ty = snap(wy + px(17.5))
-    local gw = sprSize("ttl_gbfr") * k
-    local bw = sprSize("ttl_bea") * k
-    sprDraw(dl, "ttl_gbfr", tx, ty, 0)
-    sprDraw(dl, "ttl_bea", snap(tx + gw + px(7)), ty, 0)
-    tx = snap(tx + gw + px(7) + bw + px(7))
-    if pv then
-      ImGui.DrawList_AddCircleFilled(dl, tx + snap(px(3)), wy + px(28), px(3), C.warn, 12)
-      tx = tx + snap(px(6)) + snap(px(7))
+  -- title "Bea-Render": Bea in the accent green, -Render in white, dark outline and a hard shadow like the other lettering
+  local function titlePut(str, col)
+    ImGui.PushFont(ctx, U.F.s20)
+    local w_, h_ = ImGui.CalcTextSize(ctx, str)
+    local y_ = topForBaseline(baseline + px(2), h_)
+    local sh = snap(px(2))
+    for _, d in ipairs(OUT8) do
+      ImGui.DrawList_AddText(dl, tx + d[1] * snap(px(1)), y_ + sh + d[2] * snap(px(1)), C.ink, str)
     end
-    ImGui.PushFont(ctx, U.F.s11)
-    local _, vh = ImGui.CalcTextSize(ctx, "v" .. VERSION)
-    ImGui.DrawList_AddText(dl, tx, textTop(wy + px(30.5), vh), C.faint, "v" .. VERSION)
+    inkText(dl, tx, y_, col, str)
     ImGui.PopFont(ctx)
-  else
-  put("GBFR", U.F.s17, C.light)
-  tx = tx + snap(px(7))
-  put("BEA", U.F.s17, C.line)
-  put("-RENDER", U.F.s17, C.bright)
-  tx = tx + snap(px(7))
+    tx = snap(tx + w_)
+  end
+  titlePut("Bea", C.line)
+  titlePut("-Render", C.bright)
+  tx = tx + snap(px(9))
   if pv then
     ImGui.DrawList_AddCircleFilled(dl, tx + snap(px(3)), midT, px(3), C.warn, 12)
     tx = tx + snap(px(6)) + snap(px(7))
   end
   put("v" .. VERSION, U.F.s11, C.faint)
-  end
 
   -- items chip: yellow sticker right of the bear
   do

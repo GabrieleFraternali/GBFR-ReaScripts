@@ -1,7 +1,8 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.15
+-- @version 1.0.16
 -- @changelog
+--   1.0.16 Title is "Bea-Render" (Bea in green); a little more space between the sections
 --   1.0.15 Preview with Process > Folder: the folder track plays as it is (its plugins too) through a temporary send
 --   1.0.14 Preview works with Process > Folder
 --   1.0.13 Process: Clip by clip and Folder only (Selection removed for now)

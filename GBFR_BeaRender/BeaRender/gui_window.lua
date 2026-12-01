@@ -784,7 +784,7 @@ function drawBody()
   end
 
   local controlsTop = ImGui.GetCursorPosY(ctx)
-  if U.tab == 1 and TOOLS_Y then ImGui.SetCursorPosY(ctx, TOOLS_Y + CH + px(16)) else ImGui.Dummy(ctx, 0, px(4)) end
+  if U.tab == 1 and TOOLS_Y then ImGui.SetCursorPosY(ctx, TOOLS_Y + CH + px(20)) else ImGui.Dummy(ctx, 0, px(4)) end
 
   -- fade slider on a 0..1000 scale: Off and Auto each get a wide zone (about 10 % of the width),
   -- the milliseconds (1..500) the rest, so Off / Auto can be reached by dragging
@@ -852,7 +852,7 @@ function drawBody()
     drawVaryIcon(ImGui.GetWindowDrawList(ctx), math.floor(fx0 + snap(px(16)) + lw + px(14) + 0.5), snap(fy0) + snap(fh / 2), (THEMES[cfg.theme] and THEMES[cfg.theme].light) and C.ink or C.white)
     return math.floor(wheelNudge(v, 0, 100, 5, 1))
   end, 0)
-  ImGui.SetCursorPos(ctx, pad, y0 + 2 * stepY - px(6))
+  ImGui.SetCursorPos(ctx, pad, y0 + 2 * stepY - px(2))
   ImGui.Dummy(ctx, 0, 0)
 
   -- six dropdown tiles, three per row: Process | Mode | Playlist, Name | Normalize | Result
@@ -903,7 +903,7 @@ function drawBody()
     local oo = outOpts()
     return dropdown("##outmode", oo, math.min(cfg.out, #oo), l)
   end, 1)
-  ImGui.SetCursorPos(ctx, pad, y1 + 2 * stepT - snap(px(2)))
+  ImGui.SetCursorPos(ctx, pad, y1 + 2 * stepT + snap(px(2)))
   -- Channels strip under the tiles: Stereo | DownMix | Mono L | Mono R
   -- same tile, border and medal as the drop-downs; the chosen option is a small card, like the lists
   do
@@ -945,7 +945,7 @@ function drawBody()
       saveCfg()
       status = "Channels: " .. CH_OPTS[res]
     end
-    ImGui.SetCursorScreenPos(ctx, x0, y0 + h + snap(px(10)))
+    ImGui.SetCursorScreenPos(ctx, x0, y0 + h + snap(px(14)))
   end
   ImGui.Dummy(ctx, 0, 0)
 
