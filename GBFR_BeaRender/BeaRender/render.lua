@@ -527,7 +527,7 @@ local function moveAfterFolder(stemTr, ftr)
   r.SetMediaTrackInfo_Value(stemTr, "I_FOLDERDEPTH", 0)
 end
 
-local function makeFolderMix(folders)
+local function makeFolderMix(folders, muteOrig)
   local act = findActionByName("Render selected area of tracks to stereo post-fader stem tracks", "mono")
   if not act then return nil, "REAPER's stem render action was not found" end
   local ts, te = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
@@ -543,7 +543,8 @@ local function makeFolderMix(folders)
     r.GetSet_LoopTimeRange(true, false, p0, p0 + ilen(fi), false)
     r.SetOnlyTrackSelected(ftr)
     r.Main_OnCommand(act, 0)
-    r.SetMediaTrackInfo_Value(ftr, "B_MUTE", muteBefore)       -- the action mutes the original: put it back
+    -- the action mutes the original: put it back, unless Result is "New track + mute"
+    r.SetMediaTrackInfo_Value(ftr, "B_MUTE", muteOrig and 1 or muteBefore)
     local stemTr
     for i = 0, r.CountTracks(0) - 1 do
       local t = r.GetTrack(0, i)
@@ -597,7 +598,7 @@ function doRender()
   if folderMix then
     r.Undo_BeginBlock(); undoOpen = true
     r.PreventUIRefresh(1)
-    local mix, err = makeFolderMix(work)
+    local mix, err = makeFolderMix(work, cfg.out == 4)
     r.PreventUIRefresh(-1)
     if not mix then
       r.Undo_EndBlock("GBFR BeaRender: folder mix failed", -1)
