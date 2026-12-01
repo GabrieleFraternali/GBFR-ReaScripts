@@ -581,6 +581,7 @@ function doRender()
       if r.TrackFX_GetOffline(holder, i) then status = fxName(i) .. " is offline: put it online and render again" return end
     end
   end
+  if cfg.proc == 2 then cfg.proc = 1 end         -- Selection was removed (an old saved setting)
   local work, folderList = workItems()
   local nSel = #work
   if nSel == 0 then
