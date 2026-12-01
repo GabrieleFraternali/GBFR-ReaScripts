@@ -1,8 +1,9 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.11
+-- @version 1.0.12
 -- @changelog
---   1.0.11 Process: Selection removed (Clip by clip and Folder only)
+--   1.0.12 Process: Selection is back (Clip by clip, Selection, Folder)
+--   1.0.11 Process: Selection removed
 --   1.0.10 Process > Folder: Result is New track or New track + mute (mutes the folder)
 --   1.0.9 Process > Folder: a single result item, Result fixed to New track, no time selection variant
 --   1.0.8 Reverse works with Process > Folder (message clarified)

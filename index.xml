@@ -4,8 +4,8 @@
   <category name="Rendering">
     <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR BeaRender (offline FX render to new takes)">
       <metadata><description><![CDATA[Offline FX rendering for REAPER: select items, build a plugin chain, press RENDER and every item gets a new take with the chain printed into it. Requires ReaImGui.]]></description></metadata>
-      <version name="1.0.11" author="GBFR" time="2026-12-01T16:12:18Z">
-        <changelog><![CDATA[1.0.11 Process: Selection removed (Clip by clip and Folder only)]]></changelog>
+      <version name="1.0.12" author="GBFR" time="2026-12-01T16:13:47Z">
+        <changelog><![CDATA[1.0.12 Process: Selection is back (Clip by clip, Selection, Folder)]]></changelog>
         <source main="main">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender.lua</source>
         <source main="main" file="GBFR_BeaRender - Preview.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Preview.lua</source>
         <source main="main" file="GBFR_BeaRender - Render.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Render.lua</source>
@@ -87,7 +87,7 @@
   <category name="Toolbar icons">
     <reapack name="GBFR_BeaRender toolbar icons" type="data" desc="Bear toolbar icons for GBFR BeaRender">
       <metadata><description><![CDATA[Toolbar icons with the BeaRender bear (main window, Render, Preview, Previous Clip, Next Clip), in 100%, 150% and 200% sizes. Installed in REAPER Data/toolbar_icons.]]></description></metadata>
-      <version name="1.0.3" author="GBFR" time="2026-12-01T16:12:18Z">
+      <version name="1.0.3" author="GBFR" time="2026-12-01T16:13:47Z">
         <changelog><![CDATA[Bear toolbar icons]]></changelog>
         <source file="toolbar_icons/150/GBFR_BeaRender.png">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/toolbar_icons/150/GBFR_BeaRender.png</source>
         <source file="toolbar_icons/150/GBFR_BeaRender_Next_Clip.png">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/toolbar_icons/150/GBFR_BeaRender_Next_Clip.png</source>

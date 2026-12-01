@@ -867,9 +867,10 @@ function drawBody()
   cfg.proc = labelled("Process", "process", function(l)
     local k = dropdown("##proc", {
       { "Clip by clip", "Each item is processed on its own.", "Clip" },
+      { "Selection", "Items on the same track are processed as one continuous file, then split back. Good for denoise or reverbs across cuts." },
       { "Folder", "Select a folder item (NVK): the whole folder is mixed down and the chain works on that mix. The result is a single item on a new track; Result: New track or New track + mute (mutes the folder).", "Folder" },
-    }, (cfg.proc == 3) and 2 or 1, l)
-    return (k == 2) and 3 or 1                      -- internal values: 1 Clip by clip, 3 Folder (2 was Selection, removed)
+    }, cfg.proc, l)
+    return k
   end, 1)
   at3(1, 0)
   cfg.mode = labelled("Mode", "mode", function(l)
