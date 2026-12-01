@@ -132,7 +132,7 @@ Shortcuts work while the BeaRender window has focus. On macOS read **Cmd** for C
 
 ## Preview
 
-Plays the selected items through the chain, looped and soloed, while you tweak the plugins. With Repeat above 1 you hear the chain repeated, live (the *Keep the level* setting is applied only by Render). With several clips selected they play one after the other, skipping the silence between them (Settings > Preview to loop one clip at a time).
+Plays the selected items through the chain, looped and soloed, while you tweak the plugins. With Repeat above 1 you hear the chain repeated, live (the *Keep the level* setting is applied only by Render). With several clips selected they play one after the other, skipping the silence between them (Settings > Preview to loop one clip at a time). With Process = Folder and a folder item selected, the folder plays as it is (children and the plugins on their tracks) through a temporary send, which is removed when the Preview stops.
 
 Preview is off while Chaos is above 0 and in Reverse + tail mode: every render would sound different or needs the audio already rendered.
 
