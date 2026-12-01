@@ -1,0 +1,16 @@
+-- @description GBFR BeaRender - Preview (global shortcut)
+-- @author GBFR
+-- @version 1.0.0
+-- @changelog
+--   0.2.0 New name: GBFR BeaRender
+-- @about
+--   Assign a shortcut to this script (e.g. Ctrl+Space) in the Actions list, Main section.
+--   Works while the GBFR BeaRender window is open.
+local r = reaper
+local SECTION = "GBFR_BeaRender"
+if r.GetExtState(SECTION, "running") ~= "1" then
+  r.ShowMessageBox("Open GBFR_BeaRender.lua first.", "GBFR BeaRender", 0)
+  return
+end
+r.SetExtState(SECTION, "cmd", "preview", false)
+r.defer(function() end) -- no undo point

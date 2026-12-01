@@ -1,0 +1,52 @@
+-- @description GBFR BeaRender (offline FX render to new takes for REAPER)
+-- @author GBFR
+-- @version 1.0.0
+-- @changelog
+--   1.0.0 First release
+-- @provides
+--   [main] GBFR_BeaRender Preview.lua
+--   [main] GBFR_BeaRender Render.lua
+--   [main] GBFR_BeaRender Next Clip.lua
+--   [main] GBFR_BeaRender Previous Clip.lua
+--   [nomain] BeaRender/*.lua
+--   [nomain] BeaRender/img/*.png
+--   [nomain] BeaRender/fonts/*
+-- @about
+--   Offline FX processing window for REAPER: prints a plugin chain into new takes.
+--   Requires ReaImGui (install it from ReaPack).
+--   - Plugins live on a visible "BEARENDER" track at the top of the project
+--     (created only if missing). When the window closes they go OFFLINE (zero CPU).
+--   - CURRENT FX: the chain RENDER prints. "+ Add" opens REAPER's FX browser.
+--     Click = open, Shift+click = bypass, Alt+click = remove,
+--     Drag = reorder, Ctrl+drag (Cmd on macOS) = copy. Ctrl+Z / Ctrl+Shift+Z undo/redo.
+--   - FX CHAINS: every .RfxChain in REAPER's FXChains folder, with search.
+--     Click = load, Ctrl+click = append, Shift+click = plugins only.
+--     "Save chain" writes FXChains/GBFR BeaRender/<name>.RfxChain; saved with settings
+--     it becomes a template (T) that also restores handles, tail, mode and options.
+--   - PREVIEW (Ctrl+Space): selected items through the chain, looped and soloed.
+--   - RENDER (Enter): one new take per item; the source take keeps a bypassed,
+--     offline copy of the plugins. Repeat renders N times keeping first and last take.
+--   - Clip by clip / Selection, Normal / Reverse + tail, Handles, Tail, Use in Playlist.
+--   - Dock / Undock from the header. Widen the window to scale the interface.
+--   - Custom logo: a square PNG named "GBFR_BeaRender_logo.png" next to this script.
+--   Helper scripts for global shortcuts: "GBFR_BeaRender Preview.lua", "GBFR_BeaRender Render.lua".
+--   Files: this script + the folder "BeaRender" (modules) next to it.
+
+---------------------------------------------------------------------------
+-- Loader: the script is split in modules (folder "BeaRender" next to this file).
+-- They run in order in one shared environment, so they see each other's names.
+---------------------------------------------------------------------------
+local _, scriptPath = reaper.get_action_context()
+local DIR = (scriptPath or ""):match("^(.*[/\\])") or ""
+local MODULES = { "core", "params", "render", "preview", "chain", "tips", "gui_base", "sprites", "gui_parts", "gui_window", "main_loop" }
+local ENV = setmetatable({ SCRIPT_DIR = DIR }, { __index = _G })
+for _, name in ipairs(MODULES) do
+  local path = DIR .. "BeaRender" .. package.config:sub(1, 1) .. name .. ".lua"
+  local chunk, err = loadfile(path, "t", ENV)
+  if not chunk then
+    reaper.MB("GBFR BeaRender: a file is missing or damaged:\n" .. path .. "\n\n" .. tostring(err) ..
+              "\n\nCopy the whole \"BeaRender\" folder next to GBFR_BeaRender.lua.", "GBFR BeaRender", 0)
+    return
+  end
+  if chunk() == false then return end        -- e.g. ReaImGui missing: message already shown
+end
