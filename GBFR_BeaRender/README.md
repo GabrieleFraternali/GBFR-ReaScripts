@@ -156,3 +156,13 @@ The rounded font is [Fredoka](https://fonts.google.com/specimen/Fredoka), under 
 ## License
 
 All rights reserved. See the [LICENSE](../LICENSE) of the repository.
+
+## Toolbar icons
+
+The `toolbar_icons` folder contains bear icons for a REAPER toolbar (normal, hover and active states, in 100%, 150% and 200% sizes):
+
+- `GBFR_BeaRender` for the main window
+- `GBFR_BeaRender_Render`, `GBFR_BeaRender_Preview`, `GBFR_BeaRender_Previous_Clip`, `GBFR_BeaRender_Next_Clip` for the helper scripts
+
+1. Copy the PNG files into the `Data/toolbar_icons` folder of your REAPER resource path (Options > Show REAPER resource path in explorer/finder).
+2. Add a button to a toolbar (right-click the toolbar > Customize toolbar > Add), choose the script action, then use "Icon/image" to pick the icon.
