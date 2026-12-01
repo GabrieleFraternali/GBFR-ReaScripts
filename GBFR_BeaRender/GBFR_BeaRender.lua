@@ -1,7 +1,8 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.7
+-- @version 1.0.8
 -- @changelog
+--   1.0.8 Reverse works with Process > Folder (message clarified)
 --   1.0.7 Process > Folder: mixes a folder item (or the selected tracks over the time selection) down and processes the mix; Result is back to four choices
 --   1.0.6 Folder mix before processing
 --   1.0.5 Folder items (NVK): selecting one renders its children

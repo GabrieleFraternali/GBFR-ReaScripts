@@ -627,7 +627,7 @@ function doRender()
   local reverse = (cfg.mode == 2)
   if reverse and cfg.tail <= 0 then status = "Reverse needs a manual Tail (above 0)" return end
   if reverse and cfg.proc == 2 then
-    status = "Reverse only works in Clip by clip" return
+    status = "Reverse only works in Clip by clip or Folder" return
   end
   -- folder mix: the folder item is replaced by the mix of its children, on a new track; the chain works on that
   local folderMix = (cfg.proc == 3)
