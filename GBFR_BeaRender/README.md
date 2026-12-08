@@ -198,7 +198,7 @@ Drag to change a value, Ctrl+click to type it, right-click to reset it.
 
 | Control | Choices |
 |---|---|
-| Process | Clip by clip, or a whole folder mixed down |
+| Process | Clip by clip (with a folder item, only its child clips), or a whole folder mixed down |
 | Mode | Normal, or Reverse + tail, where the tail comes *before* the sound (needs a manual Tail) |
 | Variations | Off, or how many different versions to render (Shift+click moves by 5, right-click turns it off) |
 | Name | How the new take is named |
@@ -238,7 +238,9 @@ Run it from the Actions list. To update later: *Extensions > ReaPack > Synchroni
 
 <p align="center"><img src="images/folder.png" alt="Process set to Folder" width="480"></p>
 
-Set **Process** to *Folder* and select a folder item (for example an NVK folder item). The whole folder is mixed down first, then your plugins work on that mix. You get one item on a new track, or one per version, in a row, if Variations is on.
+With **Process** on *Clip by clip*, selecting a folder item renders only its child clips: the folder item itself is left alone. The clips keep the same distance from each other with *New item right* and *At edit cursor*, and *New track* makes a copy of the whole folder.
+
+To work on the folder as one sound, set **Process** to *Folder* and select a folder item (for example an NVK folder item). The whole folder is mixed down first, then your plugins work on that mix. You get one item on a new track, or one per version, in a row, if Variations is on.
 
 ### Save your favourite chains
 
