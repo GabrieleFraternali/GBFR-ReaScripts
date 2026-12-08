@@ -4,7 +4,7 @@ This is the long version. For a quick visual introduction see the [README](../RE
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and Variations are built in.
 
-Version 1.1.2 · by GBFR
+Version 1.1.3 · by GBFR
 
 <p align="center"><img src="../images/screenshot.png" alt="GBFR BeaRender" width="360"></p>
 
@@ -50,7 +50,7 @@ Your original take stays untouched. Ctrl+Z (Cmd+Z on macOS) undoes a whole rende
 - *Process*: Clip by clip (each item on its own) or Folder (see below).
 - *Folder* (Process): with a folder item selected (for example an NVK folder item) the whole folder is mixed down first (REAPER's own stereo post-fader stem render) and the plugins work on that mix. The result is one item on a new track after the folder; the folder and its children stay as they were, and Result offers New track or New track + mute (the folder is muted). Normally, with a folder item selected, BeaRender renders its children and ignores the folder item itself.
 - *Mode*: Normal, or Reverse + tail (reverse, process, reverse again: the tail plays before the sound; needs a manual Tail).
-- *Variations*: Off, or 1 to 99 independent renders, each from the original and each with its own Chaos on every pass. Needs Chaos above 0. Results: one take each (Current item), one item each in a row (New item right, At edit cursor), one track each (New track). One Ctrl+Z removes them all. Not available with Folder. Click - / +, Shift+click moves by 5, right-click turns it off.
+- *Variations*: Off, or 1 to 99 independent renders, each from the original and each with its own Chaos on every pass. Needs Chaos above 0. Results: one take each (Current item), one item each in a row (New item right, At edit cursor), one track each (New track). One Ctrl+Z removes them all. With Folder: the folder is mixed down once and its versions sit in a row on the new track (Gap and markers apply). Folder item selected with Process > Clip: with New item right and At edit cursor the child clips move as one block and keep their distances. Click - / +, Shift+click moves by 5, right-click turns it off.
 - *Name*: Name [Chain] / Name_01 / Name [Chain] 01.
 - *Result*: Current item (new take) / New item right / New track (below the source track) / New track + mute original / At edit cursor (same track, from the edit cursor).
 - *Placement* (New item right, At edit cursor): new items are separated by *Gap* (0 to 2 s, default 0.5). With *Snap to markers* on (default) each one goes on the next free project marker; regions are ignored, and with no marker left they follow each other. With several tracks, At edit cursor keeps results of the same number aligned. Items already on the track are not avoided.

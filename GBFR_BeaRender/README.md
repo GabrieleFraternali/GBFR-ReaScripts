@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.2 · by GBFR
+Version 1.1.3 · by GBFR
 
 ---
 
@@ -132,7 +132,7 @@ Every variation starts from the original and gets its own random settings. The *
 
 Repeat and Variations are different things. **Repeat** says how many times the FX run on the same sound; **Variations** says how many versions you get. Variations 3 with Repeat x2 gives you three versions, each rendered twice in a row.
 
-Variations need Chaos above 0, and are not available with Process > Folder.
+Variations need Chaos above 0. With Process > Folder the folder is mixed down once and its versions sit in a row on the new track. With Process > Clip on a selected folder item, the child clips of each version keep the same distance from each other.
 
 ---
 
@@ -236,7 +236,7 @@ Run it from the Actions list. To update later: *Extensions > ReaPack > Synchroni
 
 <p align="center"><img src="images/folder.png" alt="Folder mode" width="300"></p>
 
-Set **Process** to *Folder* and select a folder item (for example an NVK folder item). The whole folder is mixed down first, then your plugins work on that mix. You get one item on a new track.
+Set **Process** to *Folder* and select a folder item (for example an NVK folder item). The whole folder is mixed down first, then your plugins work on that mix. You get one item on a new track, or one per version, in a row, if Variations is on.
 
 ### Save your favourite chains
 

@@ -549,20 +549,109 @@ local function cursorRows(order, lists, editPos)
   return at
 end
 
-function redirectOutput(items, orig, startTakes, editPos)
+-- the items under a selected folder item, on the tracks inside that folder, move as one block:
+-- groupOf[item] = { s, e } of its folder item (the outermost one when folders are nested)
+local function folderGroups(items, folders)
+  local list = {}
+  for _, f in ipairs(folders) do
+    local tr = r.GetMediaItem_Track(f)
+    local desc, d = {}, 1
+    for i = math.floor(r.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER")), r.CountTracks(0) - 1 do
+      local t2 = r.GetTrack(0, i)
+      desc[t2] = true
+      d = d + r.GetMediaTrackInfo_Value(t2, "I_FOLDERDEPTH")
+      if d <= 0 then break end
+    end
+    list[#list + 1] = { s = ipos(f), e = ipos(f) + ilen(f), desc = desc,
+                        n = r.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER") }
+  end
+  table.sort(list, function(a, b) return a.n < b.n end)
+  local groupOf = {}
+  for _, it in ipairs(items) do
+    local tr, p0 = r.GetMediaItem_Track(it), ipos(it)
+    for _, g in ipairs(list) do
+      if g.desc[tr] and p0 < g.e and p0 + ilen(it) > g.s then groupOf[it] = g break end
+    end
+  end
+  return groupOf
+end
+
+-- New item right / At edit cursor with folder children: each block keeps the distances between its items.
+-- lists[item] = records (pos, len); returns at[item][n]. An item outside any folder is a block of its own
+local function blockPlaces(order, orig, lists, groupOf, mode, editPos)
+  local blocks, byKey = {}, {}
+  for _, it in ipairs(order) do
+    if lists[it] and r.ValidatePtr(it, "MediaItem*") then
+      local g, o = groupOf[it], orig[it]
+      local key = g or it
+      local b = byKey[key]
+      if not b then
+        b = { items = {}, e = g and g.e or (o.pos + o.len), n = 0 }
+        byKey[key] = b; blocks[#blocks + 1] = b
+      end
+      b.items[#b.items + 1] = it
+      b.e = math.max(b.e, o.pos + o.len)
+      b.n = math.max(b.n, #lists[it])
+    end
+  end
+  local at, gap = {}, math.max(0, cfg.resGap)
+  local function span(b, v)                           -- where version v of the block starts and ends now
+    local s, e
+    for _, it in ipairs(b.items) do
+      local rec = lists[it][v]
+      if rec then
+        s = math.min(s or rec.pos, rec.pos)
+        e = math.max(e or (rec.pos + rec.len), rec.pos + rec.len)
+      end
+    end
+    return s or 0, e or 0
+  end
+  local function put(b, v, start)
+    local s = span(b, v)
+    for _, it in ipairs(b.items) do
+      local rec = lists[it][v]
+      if rec then
+        at[it] = at[it] or {}
+        at[it][v] = start + (rec.pos - s)
+      end
+    end
+  end
+  local all, lens = {}, {}
+  for _, b in ipairs(blocks) do
+    if mode == 2 then all, lens = {}, {} end
+    for v = 1, b.n do
+      local s, e = span(b, v)
+      all[#all + 1] = { b = b, v = v }
+      lens[#lens + 1] = e - s
+    end
+    if mode == 2 then                                 -- right of its own block
+      local pos = rowPositions(b.e, b.e + gap, lens)
+      for j, x in ipairs(all) do put(x.b, x.v, pos[j]) end
+    end
+  end
+  if mode == 5 then                                   -- one single row from the edit cursor
+    local pos = rowPositions(editPos, editPos, lens)
+    for j, x in ipairs(all) do put(x.b, x.v, pos[j]) end
+  end
+  return at
+end
+
+function redirectOutput(items, orig, startTakes, editPos, groupOf)
   local newItems, trackFor = {}, {}
   local mode = cfg.out
   local order = byPosition(items, orig)
-  local atCursor
-  if mode == 5 then                                 -- all the lengths first: the rows are laid out together
+  local blocks = groupOf and next(groupOf) ~= nil and (mode == 2 or mode == 5)
+  local atCursor, atBlock
+  if mode == 5 or blocks then                       -- all the lengths first: the rows are laid out together
     local lists = {}
     for _, it in ipairs(order) do
       if r.ValidatePtr(it, "MediaItem*") then
         local tk = r.GetActiveTake(it)
-        if tk and tk ~= startTakes[it] then lists[it] = { { len = ilen(it) } } end
+        if tk and tk ~= startTakes[it] then lists[it] = { { pos = ipos(it), len = ilen(it) } } end
       end
     end
-    atCursor = cursorRows(order, lists, editPos)
+    if blocks then atBlock = blockPlaces(order, orig, lists, groupOf, mode, editPos)
+    else atCursor = cursorRows(order, lists, editPos) end
   end
   for _, it in ipairs(order) do
     local o = orig[it]
@@ -572,7 +661,9 @@ function redirectOutput(items, orig, startTakes, editPos)
         local rec = takeRecord(it)
         local src = r.GetMediaItem_Track(it)
         local dest, pos = src, rec.pos
-        if mode == 2 then
+        if atBlock then
+          pos = atBlock[it][1]
+        elseif mode == 2 then
           pos = rowPositions(o.pos + o.len, o.pos + o.len + math.max(0, cfg.resGap), { rec.len })[1]
         elseif mode == 5 then
           pos = atCursor[it][1]
@@ -592,11 +683,13 @@ function redirectOutput(items, orig, startTakes, editPos)
 end
 
 -- Variations: results[item] holds one record per variation; the original items are already as before
-function placeVariations(items, orig, results, editPos, tag)
+function placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
   local newItems, trackFor = {}, {}
-  local mode = cfg.out
+  local mode = folderMix and 6 or cfg.out           -- 6: the versions of a folder mix, in a row on its new track
   local order = byPosition(items, orig)
-  local atCursor = (mode == 5) and cursorRows(order, results, editPos) or nil
+  local atBlock = groupOf and next(groupOf) ~= nil and (mode == 2 or mode == 5)
+                  and blockPlaces(order, orig, results, groupOf, mode, editPos) or nil
+  local atCursor = (mode == 5 and not atBlock) and cursorRows(order, results, editPos) or nil
   for _, it in ipairs(order) do
     local o, list = orig[it], results[it]
     if list and r.ValidatePtr(it, "MediaItem*") then
@@ -630,14 +723,22 @@ function placeVariations(items, orig, results, editPos, tag)
         newItems[#newItems + 1] = it
       else
         local right
-        if mode == 2 then
+        if mode == 6 and #list > 0 then            -- the first one where the folder is, the others after it
+          local lens = {}
+          for v = 2, #list do lens[v - 1] = list[v].len end
+          local free = list[1].pos + list[1].len
+          right = rowPositions(free, free + math.max(0, cfg.resGap), lens)
+          table.insert(right, 1, list[1].pos)
+        elseif mode == 2 and not atBlock then
           local lens = {}
           for v, rec in ipairs(list) do lens[v] = rec.len end
           right = rowPositions(o.pos + o.len, o.pos + o.len + math.max(0, cfg.resGap), lens)
         end
         for v, rec in ipairs(list) do
           local dest, pos = src, rec.pos
-          if mode == 2 then
+          if atBlock then
+            pos = atBlock[it][v]
+          elseif mode == 2 or mode == 6 then
             pos = right[v]
           elseif mode == 5 then
             pos = atCursor[it][v]
@@ -649,6 +750,7 @@ function placeVariations(items, orig, results, editPos, tag)
           newItems[#newItems + 1] = addRecordItem(dest, pos, rec, nameFor(v, rec))
         end
         if mode == 4 then r.SetMediaItemInfo_Value(it, "B_MUTE", 1) end
+        if mode == 6 then r.DeleteTrackMediaItem(src, it) end   -- only the versions stay, not the plain mix
       end
     end
   end
@@ -756,7 +858,7 @@ function doRender()
     status = "Reverse only works in Clip by clip or Folder" return
   end
   -- Variations: N renders, each from the original, each with its own Chaos
-  local variOn = cfg.proc ~= 3 and math.floor(cfg.variN) > 0
+  local variOn = math.floor(cfg.variN) > 0
   local nVar = variOn and math.floor(cfg.variN) or 1
   if variOn then
     if cfg.vary <= 0 then status = "Variations need Chaos above 0, or they all sound the same" return end
@@ -794,6 +896,7 @@ function doRender()
       if tk then existing[tostring(tk)] = true end
     end
   end
+  local groupOf = (not folderMix) and folderGroups(items, folderList) or {}
   local orig = {}                                  -- state of every item before the render (for the other outputs)
   if OUTM > 1 or variOn then
     for _, it in ipairs(items) do
@@ -972,7 +1075,7 @@ function doRender()
     -- a pass failed: clean up, keep what was done (Ctrl+Z undoes it), say what happened
     if variOn then
       putBack()
-      placeVariations(items, orig, results, editPos, tag)
+      placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
     end
     r.DeleteTrack(tmp)
     r.PreventUIRefresh(-1)
@@ -987,11 +1090,11 @@ function doRender()
 
   local newItems = nil
   if variOn then
-    newItems = placeVariations(items, orig, results, editPos, tag)
     done = 0
     for _, it in ipairs(items) do if results[it] then done = done + 1 end end
+    newItems = placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
   elseif OUTM > 1 then
-    newItems = redirectOutput(items, orig, startTakes, editPos)
+    newItems = redirectOutput(items, orig, startTakes, editPos, groupOf)
   end
   -- Use in Playlist OFF: the source take becomes active again
   if cfg.use ~= 1 and OUTM == 1 and not variOn then

@@ -434,13 +434,24 @@ local function sliderSymbol(draw, col)
   draw(0, 0, col)
 end
 
+-- why the Render button is off (nil = it can render): the tooltip that explains it
+local function renderOffTip()
+  if selInfo().n == 0 then return "renderoff" end        -- nothing selected: there is nothing to render
+  if math.floor(cfg.variN) <= 0 then return nil end
+  if cfg.vary <= 0 then return "renderoffchaos" end      -- Variations would all sound the same
+  local h = findHolder()
+  local count = h and r.TrackFX_GetCount(h) or 0
+  for i = 0, count - 1 do if varyOn(h, i) then return nil end end
+  if count > 0 then return "renderoffplugins" end
+end
+
 -- second line of the Render button: what you get, in words (nil = just RENDER)
 function renderSummary()
   local times = math.max(1, math.floor(cfg.times))
-  local vari = (cfg.proc ~= 3) and math.max(0, math.floor(cfg.variN)) or 0
+  local vari = math.max(0, math.floor(cfg.variN))
   if times <= 1 and vari == 0 then return nil end
   local n = selInfo().n
-  if n == 0 then return nil end                      -- nothing selected: no count to show
+  if n == 0 then return nil, (times > 1) and ("X" .. times) or nil end   -- nothing selected: only the Repeat tag
   local files = n * math.max(1, vari)
   local t = files .. ((files == 1) and " item" or " items")
   if times > 1 then return t, "X" .. times end   -- plain letters: spaced text cannot draw others
@@ -542,7 +553,7 @@ function pill(label, w, h, accent, style, suffix, sub, again)
     local T = sprMove("pill" .. base, over, held, { ty = -3, ang = accent and 1 or -1 }, { ty = 5, ang = 0 })
     sprDraw(dl, nm, x, y, w, T)
     local lbl = accent and "lbl_rend" or ((label == "Preview") and "lbl_prev" or nil)
-    if lbl and SPRITES[lbl] and sub then
+    if lbl and SPRITES[lbl] and (sub or again) then
       wordAndTags(dl, lbl, 120.5 * px(1), x, y, w, h, T, sub, again)    -- word on the left, tags on its right
     elseif lbl and SPRITES[lbl] and suffix and not accent then
       wordAndTags(dl, lbl, 88 * px(1), x, y, w, h, T, nil, suffix)
@@ -1026,7 +1037,7 @@ function drawBody()
     local dim = not chaosHasEffect()
     U.dimId = dim and "##vary" or nil
     -- Variations on but Chaos at zero: the Render would not start, so this bar asks to be raised
-    local ask = cfg.proc ~= 3 and math.floor(cfg.variN) > 0 and cfg.vary <= 0
+    local ask = math.floor(cfg.variN) > 0 and cfg.vary <= 0
     local sw = snap(ImGui.CalcItemWidth(ctx))
     local v = fillSlider("##vary", cfg.vary, 0, 100, "%d %%", true, l,
       function(n) if n == 0 then return ask and "Raise me!" or "OFF" end return string.format("%d %%", n) end,
@@ -1088,9 +1099,8 @@ function drawBody()
   end, 1)
   at3(2, 0)
   do                                              -- Variations: a counter, 0 = Off
-    local off = (cfg.proc == 3)                   -- not available with Process > Folder
-    local v = counterTile("##vari", off and 0 or math.floor(cfg.variN), "Variations", "vari", 99, not off)
-    if not off and v ~= cfg.variN then
+    local v = counterTile("##vari", math.floor(cfg.variN), "Variations", "vari", 99, true)
+    if v ~= cfg.variN then
       cfg.variN = v
       status = (v == 0) and "Variations off" or ("Variations: " .. v .. ((cfg.vary <= 0) and "  ·  raise Chaos" or ""))
     end
@@ -1165,20 +1175,23 @@ function drawBody()
   local rdW = cw - gapA - pvW
   local ph = snap(px(58))
   local rep = math.floor(cfg.times)
-  local pvOff = (not playing) and (chaosOn() or cfg.mode == 2)
+  local pvNone = (not playing) and selInfo().n == 0    -- nothing selected: there is nothing to hear
+  local pvOff = (not playing) and (pvNone or chaosOn() or cfg.mode == 2)
   local pvLabel = playing and "Stop" or "Preview"
   local pvSuffix = (not playing and rep > 1 and cfg.mode == 1) and ("X" .. math.min(rep, PV_MAX)) or nil
   local pbx, pby = ImGui.GetCursorScreenPos(ctx)
   if pill(pvLabel, pvW, ph, false, playing and "warn" or (pvOff and "off" or nil), pvSuffix) then togglePreview() end
-  tipFor(pvOff and (chaosOn() and "previewoff" or "previewoffrev") or "preview")
+  tipFor(pvOff and ((pvNone and "previewoffsel") or (chaosOn() and "previewoff") or "previewoffrev") or "preview")
   ImGui.SameLine(ctx, 0, gapA)
   local rx = ImGui.GetCursorScreenPos(ctx)
   local rbx, rby = ImGui.GetCursorScreenPos(ctx)
   U.rbRect = { x = rbx, y = rby, w = rdW, h = ph }
   local sub, again = renderSummary()
-  local clicked, ry = pill("##render", rdW, ph, true, nil, nil, sub, again)
+  local offTip = renderOffTip()
+  local rdOff = offTip ~= nil
+  local clicked, ry = pill("##render", rdW, ph, true, rdOff and "off" or nil, nil, sub, again)
   if clicked then doRender() end
-  tipFor("render")
+  tipFor(offTip or "render")
   do
     local dl = ImGui.GetWindowDrawList(ctx)
     local bh = ph
@@ -1190,14 +1203,15 @@ function drawBody()
     ImGui.PushFont(ctx, U.F.s26)
     local lw_ = spacedWidth(label, spR)
     ImGui.PopFont(ctx)
-    local tagW = sub and tagsWidth(sub, again) or 0
-    local shift = sub and (px(TAG_GAP) + tagW) / 2 or 0
+    local tags = sub or again
+    local tagW = tags and tagsWidth(sub, again) or 0
+    local shift = tags and (px(TAG_GAP) + tagW) / 2 or 0
     local tx = math.floor(rx + (rdW - lw_) / 2 - shift + 0.5)
-    if not (sprOn() and SPRITES["lbl_rend"] and SPRITES["rend"]) then
+    if rdOff or not (sprOn() and SPRITES["lbl_rend"] and SPRITES["rend"]) then  -- the off button has no picture
       ImGui.PushFont(ctx, U.F.s26)
-      spacedText(dl, tx, textTop(ry + bh / 2, th), C.white, label, spR, "heavy")
+      spacedText(dl, tx, textTop(ry + bh / 2, th), rdOff and C.faint or C.white, label, spR, (not rdOff) and "heavy" or nil)
       ImGui.PopFont(ctx)
-      if sub then drawTags(dl, tx + lw_ + px(TAG_GAP), ry, bh, tagW, sub, again) end
+      if tags then drawTags(dl, tx + lw_ + px(TAG_GAP), ry, bh, tagW, sub, again) end
     end
     guideBox(dl, rx, ry, rdW, bh)
     guideCaps(dl, tx, textTop(ry + bh / 2, th), lw_, th)

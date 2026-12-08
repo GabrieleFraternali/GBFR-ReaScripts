@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 
@@ -69,10 +69,10 @@ CFG_DEFAULT = { handle = 1.0, tail = 0.0, mode = 1, proc = 1, use = 1, cleanSrc 
   zoom = 0, sepH = 16, times = 1, variN = 0, resGap = 0.5, snapMk = 1, vary = 0, norm = 1, nameMode = 1, fadeIn = -1, fadeOut = -1, out = 1, chMode = 1, pvRow = 1, tips = 1, pics = 1,
   fontName = "default" }
 
--- can Chaos change a render? It needs a second pass (Repeat) or Variations (not available with Folder).
+-- can Chaos change a render? It needs a second pass (Repeat) or Variations.
 -- The amount does not matter here: this also says when the Chaos bar is black and white
 function chaosHasEffect()
-  return math.floor(cfg.times) > 1 or (cfg.proc ~= 3 and math.floor(cfg.variN) > 0)
+  return math.floor(cfg.times) > 1 or math.floor(cfg.variN) > 0
 end
 -- Chaos is really going to move the plugins: the Preview cannot play that
 function chaosOn()
