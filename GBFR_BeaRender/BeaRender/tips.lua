@@ -27,7 +27,7 @@ TIPS = {
   fadein   = "Fade in printed into the rendered audio. Auto = 3 ms, just enough to avoid clicks.|Far left=Off;Next zone=Auto;Right-click=Reset to Auto",
   fadeout  = "Fade out printed into the rendered audio. Auto = 15 ms, just enough to avoid clicks.|Far left=Off;Next zone=Auto;Right-click=Reset to Auto",
   undorender = "Undo the last render: new takes, names and fades go away. Same as Ctrl+Z.",
-  outmode  = "Where the render goes: a new take, a new item to the right, a new track (original kept or muted), or the edit cursor.|Right-click=Reset to Current item",
+  outmode  = "Where the render goes: a new take, a new item to the right, a new track (original kept or muted), or the edit cursor.|Right-click=Reset to New item right",
   channels = "Output channel format for Render: Stereo (2 ch), DownMix (L+R to 1-ch mono), Mono L or Mono R (single channel to 1-ch mono).|Right-click=Reset to Stereo",
   norm     = "Sets the volume of the new take to a peak or loudness target. The audio file is not rewritten.|Right-click=Reset to Off",
   previewoffrev = "Preview is off in Reverse + tail: the reversed tail needs rendered audio. Switch Mode to Normal.",

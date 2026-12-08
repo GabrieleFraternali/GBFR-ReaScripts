@@ -1127,7 +1127,7 @@ function drawBody()
       if v == cfg.out then cur = k end
     end
     return order[dropdown("##outmode", list, cur, l)]
-  end, 1)
+  end, 2)
   ImGui.SetCursorPos(ctx, pad, y1 + 2 * stepT - snap(px(2)))
   -- Channels strip under the tiles: Stereo | DownMix | Mono L | Mono R
   -- same tile, border and medal as the drop-downs; the chosen option is a small card, like the lists

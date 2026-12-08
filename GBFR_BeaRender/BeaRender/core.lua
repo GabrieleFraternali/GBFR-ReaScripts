@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.1.4"
+VERSION = "1.1.5"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 
@@ -55,7 +55,7 @@ cfg = {
   nameMode = getNum("nameMode", 1), -- take name pattern (index in NAME_OPTS)
   fadeIn  = -1,                      -- the fade controls were taken out of the window: always off
   fadeOut = -1,
-  out    = getNum("out", 1),      -- where the render goes: 1 current item, 2 new item to the right, 3 new track, 4 new track + mute original
+  out    = getNum("out", 2),      -- where the render goes: 1 current item, 2 new item to the right, 3 new track, 4 new track + mute original
   chMode = getNum("chMode", 1),   -- output channels: 1 Stereo, 2 DownMix (mono L+R), 3 Mono L, 4 Mono R
   pvRow  = getNum("pvRow", 1),    -- Preview with several clips: 1 = one after the other, 0 = one clip in loop
   tips   = getNum("tips", 1),     -- 1 = tooltips shown, 0 = hidden
@@ -66,7 +66,7 @@ cfg = {
 
 -- factory values (Settings > Reset all settings)
 CFG_DEFAULT = { handle = 1.0, tail = 0.0, mode = 1, proc = 1, use = 1, cleanSrc = 1, matchLvl = 1, keepCut = 0, theme = 1, accent = 0x13BD99,
-  zoom = 0, sepH = 16, times = 1, variN = 0, resGap = 0.5, snapMk = 1, vary = 0, norm = 1, nameMode = 1, fadeIn = -1, fadeOut = -1, out = 1, chMode = 1, pvRow = 1, tips = 1, pics = 1,
+  zoom = 0, sepH = 16, times = 1, variN = 0, resGap = 0.5, snapMk = 1, vary = 0, norm = 1, nameMode = 1, fadeIn = -1, fadeOut = -1, out = 2, chMode = 1, pvRow = 1, tips = 1, pics = 1,
   fontName = "default" }
 
 -- can Chaos change a render? It needs a second pass (Repeat) or Variations.
