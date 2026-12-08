@@ -1,93 +1,234 @@
-# GBFR BeaRender
+# GBFR BeaRender 🐻
 
-**Offline FX rendering for REAPER.** Select items, build a plugin chain, press **Render**: every item gets a new take with the chain printed into it. Your original stays untouched.
+**A free script for REAPER that prints your plugins into your audio, and can mangle it on purpose.**
 
-![BeaRender](images/screenshot.png)
+Select a clip, add your plugins, press **Render**. If you've used AudioSuite in Pro Tools, you already know the idea. BeaRender adds two things of its own:
+
+- **Repeat** runs the render again on its own result, up to 20 times.
+- **Chaos** moves your plugin settings at random between one pass and the next.
+
+<p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
 Version 1.0.17 · by GBFR
 
 ---
 
-## Install
+## What it does
 
-1. In REAPER install **ReaImGui** from *Extensions > ReaPack > Browse packages*, then restart REAPER.
-2. *Extensions > ReaPack > Import repositories...* and paste:
-   `https://github.com/GabrieleFraternali/GBFR-ReaScripts/raw/main/index.xml`
-3. *Extensions > ReaPack > Browse packages*, find **GBFR_BeaRender**, right-click > *Install*, then *Apply*.
+| | |
+|---|---|
+| You start with | one or more items on your timeline |
+| You add | your own plugins, in the BeaRender window |
+| You press | **Render** |
+| You get | the same sound with the effects printed in, as a new take, a new item or a new track |
 
-Run the script from the Actions list (`GBFR_BeaRender`). To update later: *Extensions > ReaPack > Synchronize packages*.
+Your original audio is not overwritten, and Ctrl+Z undoes the whole render in one step.
 
 ---
 
 ## Your first render
 
-1. **Select** one or more items.
-2. **Add plugins** to *Current FX* (or load a saved chain).
-3. Press **Preview** to listen while you tweak.
-4. Press **Render**. The result is a new take; Ctrl+Z undoes it in one step.
+1. **Select** an item in REAPER.
+2. Open **GBFR_BeaRender** from the Actions list.
+3. Click **+ Add FX** and pick your plugins.
+4. Press **Preview** (Ctrl+Space). The item loops while you turn the knobs.
+5. Press **Render** (Enter).
+
+To choose where the render goes, use the **Result** menu:
+
+| Result | What happens |
+|---|---|
+| Current item | The render is a new take inside the same item |
+| New item right | The original stays as it is, the render appears next to it |
+| New track | The render goes on a new track below |
+| New track + mute | Same, and the original is muted |
 
 ---
 
-## The window
+## 🔁 Repeat: render the render
 
-![The window, numbered](images/window_numbered.png)
+<p align="center"><img src="images/repeat_sliders.png" alt="Repeat set to x3" width="460"></p>
 
-1. **Selection:** how many items will be processed.
-2. **Plugin list:** click to open a plugin, drag to reorder, Alt+click to remove. The dice randomizes its parameters.
-3. **FX / Save chain / FX window:** turn the whole chain off for A/B, save it, or open REAPER's FX window.
-4. **Sliders:** *Handles* (extra audio before and after, for later edits), *Tail* (reverb and delay tails), *Repeat* (render of the render), *Chaos* (parameters move a little on each repeat).
-5. **Process / Mode / Playlist:** each item on its own or a whole folder; normal or reverse + tail; new take or keep the source.
-6. **Name / Normalize / Result:** the new take's name, peak or loudness target, and where the result goes (new take, new item, new track).
-7. **Channels:** stereo, downmix, or only the left or right channel.
-8. **Preview and Render.** Ctrl+Space previews, Enter renders.
+Set **Repeat** to x3 and BeaRender does this in one click:
 
----
+```
+original  →  pass 1  →  pass 2  →  pass 3  ← this is what you get
+```
 
-## Repeat and Chaos
+Each pass goes through your plugins again, starting from the pass before. A reverb gets washed out, a distortion gets heavier, a pitch shifter keeps climbing.
 
-![Repeat](images/repeat.png)
+You keep two takes, the original and the last pass. The ones in between are deleted.
 
-*Repeat* runs the chain again on its own result, up to 20 times. With **Chaos**, every pass after the first moves the plugin parameters a little, so each repeat sounds different. Right-click the zigzag symbol on a plugin to choose which of its parameters can move.
+**About volume.** *Keep the level* is on by default (in Settings), so the passes don't get louder and louder. If you turn it off to let levels and feedback build up, lower your monitoring first.
 
 ---
 
-## Folder items
+## 🎲 Chaos: let it surprise you
 
-![Folder](images/folder.png)
+Chaos works together with Repeat, so set Repeat to x2 or more.
 
-With **Process = Folder** and a folder item selected (for example an NVK folder item), the whole folder is mixed down first and the chain works on that mix. The result is one item on a new track after the folder. *Result* can leave the folder as it is, or mute it.
+1. **Pass 1** uses your settings exactly.
+2. **Every pass after that** moves the parameters at random, around your settings.
+3. **At the end** your plugins go back to how you left them.
+
+The **Chaos** slider decides how far the parameters can move. Low values give small changes. High values can take you somewhere completely different.
+
+Every time you press Render the dice are rolled again. To collect several variations of one sound, set **Result** to *New track*, select the original again and render once more.
+
+*Preview is off while Chaos is above 0, because every render comes out different.*
+
+### The dice: randomize by hand
+
+Each plugin in the list has a **dice** 🎲. Click it and that plugin's settings change right away, so you can listen with Preview (with Chaos at 0), keep what you like and tweak the rest.
+
+- With Chaos at 0, the dice can move each parameter anywhere.
+- With Chaos above 0, it stays within that amount of your current settings.
+- Ctrl+Z brings the previous settings back.
+
+### Choose what is allowed to change
+
+Maybe you want the reverb size to move but not the pre-delay. **Right-click the dice** or the **zigzag symbol** next to a plugin to open its parameter list.
+
+<p align="center"><img src="images/chaos_params.png" alt="Choosing which parameters can move" width="320"></p>
+
+- Tick the parameters that can move, untick the ones that must stay.
+- Use **Search parameters** to find one quickly.
+- **All** and **None** act on what the search shows.
+- **Default** goes back to the starting choice.
+
+The same list is used by the dice and by Chaos. By default, things like mix, output level, bypass and the look of the plugin window are left alone.
+
+A **left click** on the zigzag symbol switches Chaos off for that plugin altogether.
 
 ---
 
-## Chains and quick slots
+## The window, part by part
 
-![FX Chains](images/tab_chains.png)
+### Header
 
-Save a chain and it appears in **FX Chains**, together with every `.RfxChain` in REAPER's FXChains folder. The five round **slots** next to *History* keep your favourite chains one click away. **History** remembers the chains you rendered with.
+<p align="center"><img src="images/part_header.png" alt="Header" width="480"></p>
+
+It shows how many items are selected, so you know what the next render will touch. On the right: the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
+
+### Tabs, slots and History
+
+<p align="center"><img src="images/part_tabs.png" alt="Tabs, slots and History" width="480"></p>
+
+- **Current FX** is the chain that Render will print. **FX Chains** lists your saved chains.
+- **Slots 1 to 5** keep your favourite chains one click away. Click an empty slot to save the current chain there, click a full one to load it.
+- **History** lists the chains you already rendered with.
+
+### A plugin row
+
+<p align="center"><img src="images/part_plugin.png" alt="A plugin row" width="480"></p>
+
+From left to right:
+
+| Control | What it does |
+|---|---|
+| Number | Position in the chain |
+| Green dot | Turns this plugin on or off |
+| Ring | Dry/wet of this plugin. Drag it, double-click to go back to 100% |
+| Dice | Randomizes this plugin now. Right-click to choose the parameters |
+| Zigzag | Includes this plugin in Chaos, or leaves it alone. Right-click to choose the parameters |
+| Name | Click to open the plugin, drag to reorder, Alt+click to remove |
+
+The dashed **+** row adds a plugin.
+
+### Chain buttons
+
+<p align="center"><img src="images/part_buttons.png" alt="Chain buttons" width="480"></p>
+
+- **FX ⏻** switches the whole chain off, to compare with the dry sound in Preview.
+- **Save chain** stores the chain so you can load it again.
+- **FX window** opens REAPER's own FX chain window.
+
+### The four sliders
+
+<p align="center"><img src="images/part_sliders.png" alt="Handles, Tail, Repeat and Chaos" width="480"></p>
+
+| Slider | What it does |
+|---|---|
+| Handles | Renders some extra audio before and after the item, so you can still stretch its edges later |
+| Tail | Leaves room for reverb and delay tails. **Auto** keeps going until the sound fades below -60 dB |
+| Repeat | How many times the render runs on its own result (x1 to x20) |
+| Chaos | How far the parameters can move after the first pass |
+
+Drag to change a value, Ctrl+click to type it, right-click to reset it.
+
+### The six menus
+
+<p align="center"><img src="images/part_tiles.png" alt="Process, Mode, Playlist, Name, Normalize and Result" width="480"></p>
+
+| Menu | Choices |
+|---|---|
+| Process | Clip by clip, or a whole folder mixed down |
+| Mode | Normal, or Reverse + tail, where the tail comes *before* the sound (needs a manual Tail) |
+| Playlist | Use the new take, or keep the source active |
+| Name | How the new take is named |
+| Normalize | Off, peak (0, -1, -3 dB) or loudness (-16, -23 LUFS) |
+| Result | Current item, New item right, New track, New track + mute |
+
+### Channels
+
+<p align="center"><img src="images/part_channels.png" alt="Stereo, DownMix, Mono L, Mono R" width="480"></p>
+
+**Stereo** keeps the channels as they are. **DownMix** sums left and right into mono. **Mono L** and **Mono R** keep only that side.
+
+### Preview and Render
+
+<p align="center"><img src="images/part_render.png" alt="Preview and Render" width="480"></p>
+
+**Preview** (Ctrl+Space) loops the selected items through your chain. **Render** (Enter) prints it. If you assign your own shortcuts to the helper scripts, the window shows those instead.
 
 ---
 
-## Toolbar icons
+## Install
 
-![Toolbar icons](images/toolbar.png)
+1. In REAPER, install **ReaImGui** from *Extensions > ReaPack > Browse packages*, then restart REAPER.
+2. Go to *Extensions > ReaPack > Import repositories...* and paste:
+   ```
+   https://github.com/GabrieleFraternali/GBFR-ReaScripts/raw/main/index.xml
+   ```
+3. Go to *Extensions > ReaPack > Browse packages*, find **GBFR_BeaRender**, right-click it, choose *Install*, then *Apply*.
 
-Bear icons for the main window and the four helper actions (Preview, Render, Previous clip, Next clip). With ReaPack they are installed for you; add a button to a toolbar (*right-click the toolbar > Customize toolbar > Add*), pick the script and choose the icon.
-
----
-
-## Settings
-
-![Settings](images/settings.png)
-
-Theme (Midnight, Dark, Light), accent colour, zoom, font, and a few options such as keeping the original take clean or levelling every repeat.
+Run it from the Actions list. To update later: *Extensions > ReaPack > Synchronize packages*.
 
 ---
 
-## More
+## More things it can do
 
-- [Full reference](docs/REFERENCE.md): all options, shortcuts, chains, troubleshooting.
-- Bugs and ideas: [open an issue](https://github.com/GabrieleFraternali/GBFR-ReaScripts/issues) and say the version (shown in the header), your OS, the plugin and the steps.
+### Folder items
+
+<p align="center"><img src="images/folder.png" alt="Folder mode" width="300"></p>
+
+Set **Process** to *Folder* and select a folder item (for example an NVK folder item). The whole folder is mixed down first, then your plugins work on that mix. You get one item on a new track.
+
+### Save your favourite chains
+
+<p align="center"><img src="images/tab_chains.png" alt="FX Chains tab" width="300"></p>
+
+Saved chains appear in **FX Chains**. The five round **slots** keep your favourites one click away, and **History** remembers the chains you rendered with.
+
+### Toolbar icons
+
+<p align="center"><img src="images/toolbar.png" alt="Toolbar icons" width="320"></p>
+
+Bear icons for the main window and for Preview, Render, Previous clip and Next clip. Right-click a toolbar, choose *Customize toolbar*, add the script and pick its icon.
+
+### Settings
+
+<p align="center"><img src="images/settings.png" alt="Settings" width="300"></p>
+
+Themes, accent colour, zoom, font and a few render options.
+
+---
+
+## Help
+
+- [Full reference](docs/REFERENCE.md) with every option and shortcut.
+- Found a bug or have an idea? [Open an issue](https://github.com/GabrieleFraternali/GBFR-ReaScripts/issues) with the version number, your OS, the plugin and the steps.
 
 ## License
 
-All rights reserved. See the [LICENSE](../LICENSE) of the repository. You are welcome to install and use the script for your own work; copying, modifying or redistributing it (or any part of it) needs my written permission.
+All rights reserved. See the [LICENSE](../LICENSE) of the repository. You are welcome to install and use the script for your own work. Copying, modifying or redistributing it needs my written permission.

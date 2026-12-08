@@ -6,7 +6,7 @@ Offline FX rendering for REAPER. Select the items, build a plugin chain, press *
 
 Version 1.0.17 · by GBFR
 
-![GBFR BeaRender](../images/screenshot.png)
+<p align="center"><img src="../images/screenshot.png" alt="GBFR BeaRender" width="360"></p>
 
 ## Requirements
 
