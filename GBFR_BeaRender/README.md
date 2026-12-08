@@ -85,6 +85,8 @@ Chaos picks new random values every time you press Render.
 
 *Preview is off while Chaos is really going to move something, because every render comes out different. With the slider grey, Preview works as usual.*
 
+**Grey buttons.** Preview and Render are grey when nothing is selected. Render is also grey when Variations is on and Chaos is at zero, or switched off on every plugin. Hover the button to read why.
+
 ### The dice: randomize by hand
 
 Each plugin in the list has a **dice** 🎲. Click it and that plugin's settings change right away, so you can listen with Preview (with Chaos at 0), keep what you like and tweak the rest.
@@ -142,7 +144,7 @@ Variations need Chaos above 0. With Process > Folder the folder is mixed down on
 
 <p align="center"><img src="images/part_header.png" alt="Header" width="480"></p>
 
-It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched), the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
+It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched, and Result goes to *New item right*), the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
 
 ### Tabs, slots and History
 
@@ -234,13 +236,13 @@ Run it from the Actions list. To update later: *Extensions > ReaPack > Synchroni
 
 ### Folder items
 
-<p align="center"><img src="images/folder.png" alt="Folder mode" width="300"></p>
+<p align="center"><img src="images/folder.png" alt="Process set to Folder" width="480"></p>
 
 Set **Process** to *Folder* and select a folder item (for example an NVK folder item). The whole folder is mixed down first, then your plugins work on that mix. You get one item on a new track, or one per version, in a row, if Variations is on.
 
 ### Save your favourite chains
 
-<p align="center"><img src="images/tab_chains.png" alt="FX Chains tab" width="300"></p>
+<p align="center"><img src="images/tab_chains.png" alt="FX Chains tab" width="420"></p>
 
 Saved chains appear in **FX Chains**. The five round **slots** keep your favourites one click away, and **History** remembers the chains you rendered with.
 

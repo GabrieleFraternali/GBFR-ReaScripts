@@ -48,7 +48,7 @@ Your original take stays untouched. Ctrl+Z (Cmd+Z on macOS) undoes a whole rende
 
 **Render**
 - *Process*: Clip by clip (each item on its own) or Folder (see below).
-- *Folder* (Process): with a folder item selected (for example an NVK folder item) the whole folder is mixed down first (REAPER's own stereo post-fader stem render) and the plugins work on that mix. The result is one item on a new track after the folder; the folder and its children stay as they were, and Result offers New track or New track + mute (the folder is muted). Normally, with a folder item selected, BeaRender renders its children and ignores the folder item itself.
+- *Folder* (Process): with a folder item selected (for example an NVK folder item) the whole folder is mixed down first (REAPER's own stereo post-fader stem render) and the plugins work on that mix. The result is one item on a new track after the folder (with Variations, one per version, in a row); the folder and its children stay as they were, and Result offers New track or New track + mute (the folder is muted). Normally, with a folder item selected, BeaRender renders its children and ignores the folder item itself.
 - *Mode*: Normal, or Reverse + tail (reverse, process, reverse again: the tail plays before the sound; needs a manual Tail).
 - *Variations*: Off, or 1 to 99 independent renders, each from the original and each with its own Chaos on every pass. Needs Chaos above 0. Results: one take each (Current item), one item each in a row (New item right, At edit cursor), one track each (New track). One Ctrl+Z removes them all. With Folder: the folder is mixed down once and its versions sit in a row on the new track (Gap and markers apply). Folder item selected with Process > Clip: with New item right and At edit cursor the child clips move as one block and keep their distances; with New track you get a copy of the whole folder (tracks, settings and folder item) for each version. Click - / +, Shift+click moves by 5, right-click turns it off.
 - *Name*: Name [Chain] / Name_01 / Name [Chain] 01.
@@ -139,6 +139,8 @@ Plays the selected items through the chain, looped and soloed, while you tweak t
 
 Preview is off while Chaos would change the render and in Reverse + tail mode: every render would sound different or needs the audio already rendered.
 
+Preview and Render are greyed out when nothing is selected. Render is also greyed out with Variations on and Chaos at zero or switched off on every plugin. The tooltip says why.
+
 ## Chains and templates
 
 **Save chain** writes `FXChains/GBFR BeaRender/<name>.RfxChain`. Saved with settings it becomes a **template** (T) that also restores handles, tail, mode and the other options. The FX Chains tab lists every .RfxChain in REAPER's FXChains folder.
@@ -149,7 +151,7 @@ In this order: theme (Midnight / Dark / Light), colour, zoom, font; then *Use th
 
 ## Reset button (header)
 
-Click twice to put the render controls (Handles, Tail, Repeat, Chaos, Variations, the menus and Channels) back to their starting values. Plugins, chains, history and settings are not touched.
+Click twice to put the render controls (Handles, Tail, Repeat, Chaos, Variations, the menus and Channels) back to their starting values (Result: New item right). Plugins, chains, history and settings are not touched.
 
 ## Troubleshooting
 
