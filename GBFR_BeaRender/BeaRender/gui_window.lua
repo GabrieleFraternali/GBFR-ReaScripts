@@ -1120,7 +1120,13 @@ function drawBody()
       return (k == 2) and 4 or 3
     end
     local oo = outOpts()
-    return dropdown("##outmode", oo, math.min(cfg.out, #oo), l)
+    local order = { 2, 1, 3, 4, 5 }               -- shown order: New item right first (the saved values do not change)
+    local list, cur = {}, 1
+    for k, v in ipairs(order) do
+      list[k] = oo[v]
+      if v == cfg.out then cur = k end
+    end
+    return order[dropdown("##outmode", list, cur, l)]
   end, 1)
   ImGui.SetCursorPos(ctx, pad, y1 + 2 * stepT - snap(px(2)))
   -- Channels strip under the tiles: Stereo | DownMix | Mono L | Mono R

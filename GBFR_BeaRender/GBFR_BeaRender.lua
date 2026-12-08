@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.3
+-- @version 1.1.4
 -- @changelog
+--   1.1.4 Result > New track with a folder item selected now makes a copy of the whole folder for each version; new tracks under the last child stay inside the folder; New item right is the first entry of the Result menu
 --   1.1.3 New: Variations work with Process > Folder (one mix, the versions in a row); with a folder item selected, New item right and At edit cursor keep the distances between the child clips, and the one that starts first goes on the marker. Render and Preview are greyed out when they cannot start; Render shows Repeat also with nothing selected
 --   1.1.2 Settings: the Back button is no longer cut by the bottom edge of the window
 --   1.1.1 Settings: Appearance (theme and colour) comes first, "Accent" is now "Color"; the Render button no longer shows an item count when nothing is selected

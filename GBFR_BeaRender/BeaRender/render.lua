@@ -480,6 +480,12 @@ local function newResultTrack(src, below, suffix)
   local _, nm = r.GetSetMediaTrackInfo_String(src, "P_NAME", "", false)
   r.GetSetMediaTrackInfo_String(dest, "P_NAME", "BR " .. (nm ~= "" and nm or "render") .. suffix, true)
   r.SetMediaTrackInfo_Value(dest, "I_CUSTOMCOLOR", r.GetMediaTrackInfo_Value(src, "I_CUSTOMCOLOR"))
+  local above = r.GetTrack(0, idx - 1)             -- under the last track of a folder: the new one stays inside
+  local depth = above and r.GetMediaTrackInfo_Value(above, "I_FOLDERDEPTH") or 0
+  if depth < 0 then
+    r.SetMediaTrackInfo_Value(above, "I_FOLDERDEPTH", 0)
+    r.SetMediaTrackInfo_Value(dest, "I_FOLDERDEPTH", depth)
+  end
   return dest
 end
 
@@ -562,7 +568,7 @@ local function folderGroups(items, folders)
       d = d + r.GetMediaTrackInfo_Value(t2, "I_FOLDERDEPTH")
       if d <= 0 then break end
     end
-    list[#list + 1] = { s = ipos(f), e = ipos(f) + ilen(f), desc = desc,
+    list[#list + 1] = { item = f, track = tr, s = ipos(f), e = ipos(f) + ilen(f), desc = desc,
                         n = r.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER") }
   end
   table.sort(list, function(a, b) return a.n < b.n end)
@@ -636,6 +642,86 @@ local function blockPlaces(order, orig, lists, groupOf, mode, editPos)
   return at
 end
 
+-- New track with folder children: one copy of the whole folder per version (tracks, their settings and the folder
+-- item), holding that version of the clips. lists[item] = records; nameFor(item, v, rec) = take name or nil.
+-- Returns the new items and handled[item] = true for the items dealt with here
+local function folderCopies(order, lists, groupOf, mute, nameFor)
+  local newItems, handled, groups, members = {}, {}, {}, {}
+  for _, it in ipairs(order) do
+    local g = groupOf[it]
+    if g and lists[it] and r.ValidatePtr(it, "MediaItem*") then
+      if not members[g] then members[g] = {}; groups[#groups + 1] = g end
+      table.insert(members[g], it)
+    end
+  end
+  for _, g in ipairs(groups) do
+    -- the tracks of the folder; "extra" = parent folders that its last track closes too
+    local first = math.floor(r.GetMediaTrackInfo_Value(g.track, "IP_TRACKNUMBER")) - 1
+    local tracks, d = { g.track }, 1
+    for i = first + 1, r.CountTracks(0) - 1 do
+      local t = r.GetTrack(0, i)
+      tracks[#tracks + 1] = t
+      d = d + r.GetMediaTrackInfo_Value(t, "I_FOLDERDEPTH")
+      if d <= 0 then break end
+    end
+    local extra = math.max(0, -d)
+    local last = tracks[#tracks]
+    local lastDepth = r.GetMediaTrackInfo_Value(last, "I_FOLDERDEPTH") + extra
+    r.SetMediaTrackInfo_Value(last, "I_FOLDERDEPTH", lastDepth)   -- close this folder only, so the copies sit beside it
+    local indexOf = {}
+    for j, t in ipairs(tracks) do indexOf[t] = j end
+    local n = 0
+    for _, it in ipairs(members[g]) do n = math.max(n, #lists[it]) end
+    local _, fname = r.GetSetMediaTrackInfo_String(g.track, "P_NAME", "", false)
+    local fpos, flen = ipos(g.item), ilen(g.item)
+    local tail                                                    -- last track of the lowest copy
+    for v = n, 1, -1 do                                           -- each copy goes right under the original: 1 ends on top
+      local had = {}
+      for i = 0, r.CountTracks(0) - 1 do had[r.GetTrack(0, i)] = true end
+      r.SetOnlyTrackSelected(tracks[1])
+      for j = 2, #tracks do r.SetTrackSelected(tracks[j], true) end
+      r.Main_OnCommand(40062, 0)                                  -- Track: Duplicate tracks
+      local copy = {}
+      for i = 0, r.CountTracks(0) - 1 do
+        local t = r.GetTrack(0, i)
+        if not had[t] then copy[#copy + 1] = t end
+      end
+      if #copy ~= #tracks then error("the folder could not be duplicated") end
+      tail = tail or copy[#copy]
+      for j, t in ipairs(copy) do                                 -- only the folder item stays, the clips are the new ones
+        local kept = false
+        for k = r.CountTrackMediaItems(t) - 1, 0, -1 do
+          local x = r.GetTrackMediaItem(t, k)
+          if j == 1 and not kept and math.abs(ipos(x) - fpos) < 0.000001 and math.abs(ilen(x) - flen) < 0.000001 then
+            kept = true
+            r.SetMediaItemInfo_Value(x, "B_MUTE", 0)
+            newItems[#newItems + 1] = x
+          else
+            r.DeleteTrackMediaItem(t, x)
+          end
+        end
+      end
+      r.GetSetMediaTrackInfo_String(copy[1], "P_NAME",
+        "BR " .. (fname ~= "" and fname or "folder") .. ((n > 1) and (" " .. v) or ""), true)
+      for _, it in ipairs(members[g]) do
+        local rec = lists[it][v]
+        if rec then
+          local dest = copy[indexOf[r.GetMediaItem_Track(it)]]
+          newItems[#newItems + 1] = addRecordItem(dest, rec.pos, rec, nameFor and nameFor(it, v, rec))
+        end
+      end
+    end
+    if tail and extra > 0 then                                    -- the parent folders close after the last copy
+      r.SetMediaTrackInfo_Value(tail, "I_FOLDERDEPTH", r.GetMediaTrackInfo_Value(tail, "I_FOLDERDEPTH") - extra)
+    elseif extra > 0 then
+      r.SetMediaTrackInfo_Value(last, "I_FOLDERDEPTH", lastDepth - extra)
+    end
+    if mute then r.SetMediaTrackInfo_Value(g.track, "B_MUTE", 1) end
+    for _, it in ipairs(members[g]) do handled[it] = true end
+  end
+  return newItems, handled
+end
+
 function redirectOutput(items, orig, startTakes, editPos, groupOf)
   local newItems, trackFor = {}, {}
   local mode = cfg.out
@@ -653,9 +739,23 @@ function redirectOutput(items, orig, startTakes, editPos, groupOf)
     if blocks then atBlock = blockPlaces(order, orig, lists, groupOf, mode, editPos)
     else atCursor = cursorRows(order, lists, editPos) end
   end
+  local handled = {}
+  if (mode == 3 or mode == 4) and groupOf and next(groupOf) ~= nil then   -- folder children: a copy of the folder
+    local lists = {}
+    for _, it in ipairs(order) do
+      if groupOf[it] and r.ValidatePtr(it, "MediaItem*") then
+        local tk = r.GetActiveTake(it)
+        if tk and tk ~= startTakes[it] then
+          lists[it] = { takeRecord(it) }
+          r.SetItemStateChunk(it, orig[it].chunk, false)
+        end
+      end
+    end
+    newItems, handled = folderCopies(order, lists, groupOf, mode == 4)
+  end
   for _, it in ipairs(order) do
     local o = orig[it]
-    if r.ValidatePtr(it, "MediaItem*") then
+    if not handled[it] and r.ValidatePtr(it, "MediaItem*") then
       local tk = r.GetActiveTake(it)
       if tk and tk ~= startTakes[it] then
         local rec = takeRecord(it)
@@ -690,19 +790,31 @@ function placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
   local atBlock = groupOf and next(groupOf) ~= nil and (mode == 2 or mode == 5)
                   and blockPlaces(order, orig, results, groupOf, mode, editPos) or nil
   local atCursor = (mode == 5 and not atBlock) and cursorRows(order, results, editPos) or nil
+  local function namer(it)                          -- take names of the variations of one item
+    local _, srcName = r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(it), "P_NAME", "", false)
+    local root = rootName(srcName)
+    local first = tonumber(nextNumber(it, root))
+    return function(v, rec)
+      if cfg.nameMode == 2 then return root .. "_" .. string.format("%02d", first + v - 1) end
+      if cfg.nameMode == 3 then return root .. " [" .. tag .. "] " .. string.format("%02d", first + v - 1) end
+      return rec.name .. "_" .. string.format("%02d", v)
+    end
+  end
+  local handled = {}
+  if (mode == 3 or mode == 4) and groupOf and next(groupOf) ~= nil then   -- folder children: copies of the folder
+    local names = {}
+    for _, it in ipairs(order) do
+      if groupOf[it] and results[it] and r.ValidatePtr(it, "MediaItem*") then names[it] = namer(it) end
+    end
+    newItems, handled = folderCopies(order, results, groupOf, mode == 4,
+                                     function(it, v, rec) return names[it](v, rec) end)
+  end
   for _, it in ipairs(order) do
     local o, list = orig[it], results[it]
-    if list and r.ValidatePtr(it, "MediaItem*") then
+    if list and not handled[it] and r.ValidatePtr(it, "MediaItem*") then
       local src = r.GetMediaItem_Track(it)
       local was = r.GetActiveTake(it)
-      local _, srcName = r.GetSetMediaItemTakeInfo_String(was, "P_NAME", "", false)
-      local root = rootName(srcName)
-      local first = tonumber(nextNumber(it, root))
-      local function nameFor(v, rec)
-        if cfg.nameMode == 2 then return root .. "_" .. string.format("%02d", first + v - 1) end
-        if cfg.nameMode == 3 then return root .. " [" .. tag .. "] " .. string.format("%02d", first + v - 1) end
-        return rec.name .. "_" .. string.format("%02d", v)
-      end
+      local nameFor = namer(it)
       if mode == 1 then
         -- one take per variation on the item itself
         local rec1, len = list[1], ilen(it)

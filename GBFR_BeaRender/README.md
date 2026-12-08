@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.3 · by GBFR
+Version 1.1.4 · by GBFR
 
 ---
 
@@ -39,8 +39,8 @@ To choose where the render goes, use the **Result** menu:
 
 | Result | What happens |
 |---|---|
-| Current item | The render is a new take inside the same item |
 | New item right | The original stays as it is, the render appears next to it |
+| Current item | The render is a new take inside the same item |
 | New track | The render goes on a new track below |
 | New track + mute | Same, and the original is muted |
 | At edit cursor | The original stays as it is, the render starts at the edit cursor on the same track |
@@ -132,7 +132,7 @@ Every variation starts from the original and gets its own random settings. The *
 
 Repeat and Variations are different things. **Repeat** says how many times the FX run on the same sound; **Variations** says how many versions you get. Variations 3 with Repeat x2 gives you three versions, each rendered twice in a row.
 
-Variations need Chaos above 0. With Process > Folder the folder is mixed down once and its versions sit in a row on the new track. With Process > Clip on a selected folder item, the child clips of each version keep the same distance from each other.
+Variations need Chaos above 0. With Process > Folder the folder is mixed down once and its versions sit in a row on the new track. With Process > Clip on a selected folder item, the child clips of each version keep the same distance from each other, and Result > New track makes a copy of the whole folder for each version.
 
 ---
 
@@ -201,7 +201,7 @@ Drag to change a value, Ctrl+click to type it, right-click to reset it.
 | Variations | Off, or how many different versions to render (Shift+click moves by 5, right-click turns it off) |
 | Name | How the new take is named |
 | Normalize | Off, peak (0, -1, -3 dB) or loudness (-16, -23 LUFS) |
-| Result | Current item, New item right, New track, New track + mute, At edit cursor |
+| Result | New item right, Current item, New track, New track + mute, At edit cursor |
 
 ### Channels
 
