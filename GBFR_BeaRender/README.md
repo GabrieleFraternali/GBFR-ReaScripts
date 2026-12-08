@@ -57,7 +57,7 @@ original  →  pass 1  →  pass 2  →  pass 3  ← this is what you get
 
 Each pass goes through your plugins again, starting from the pass before. For example, a reverb gets more washed out with every pass, and a pitch shifter keeps climbing.
 
-You keep two takes, the original and the last pass. The ones in between are deleted.
+You keep the original and the last pass. The passes in between are deleted.
 
 **About volume.** *Keep the level* is on by default (in Settings), so the passes don't get louder and louder. If you turn it off to let levels and feedback build up, lower your monitoring first.
 

@@ -4,7 +4,7 @@ Scripts for [REAPER](https://www.reaper.fm), made by GBFR.
 
 | Script | What it does | Version |
 |---|---|---|
-| [GBFR BeaRender](GBFR_BeaRender) | Offline FX rendering: select items, build a plugin chain, print it into new takes. | 1.0.17 |
+| [GBFR BeaRender](GBFR_BeaRender) | Inspired by AudioSuite in Pro Tools: prints your plugins onto your audio, with Repeat to run them again and Chaos to randomize the settings. | 1.0.17 |
 
 ## Install with ReaPack
 
