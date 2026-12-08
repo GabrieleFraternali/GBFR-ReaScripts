@@ -362,6 +362,30 @@ end
 -- Render
 ---------------------------------------------------------------------------
 -- one render pass over all items (the new take always becomes active)
+local ABORT = "BR_ABORT"
+
+local function selectedGuids()
+  local t = {}
+  for i = 0, r.CountSelectedMediaItems(0) - 1 do
+    local _, g = r.GetSetMediaItemInfo_String(r.GetSelectedMediaItem(0, i), "GUID", "", false)
+    t[g] = true
+  end
+  return t
+end
+
+-- Cancel: closes the render's undo block, undoes it and selects what you had selected.
+-- Only if that block is really on top of the undo list, so nothing of yours is ever undone
+local function rollBack(desc, selWas)
+  r.Undo_EndBlock(desc, -1)
+  if r.Undo_CanUndo2(0) == desc then r.Undo_DoUndo2(0) end
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local it = r.GetMediaItem(0, i)
+    local _, g = r.GetSetMediaItemInfo_String(it, "GUID", "", false)
+    r.SetMediaItemSelected(it, selWas[g] == true)
+  end
+  r.UpdateArrange()
+end
+
 function renderPass(items, holder, tmp, tag, reverse)
   local done = 0
   if cfg.proc == 2 then
@@ -382,6 +406,8 @@ function renderPass(items, holder, tmp, tag, reverse)
           srcTk, newTk = processNormal(item, holder, tmp)
         end
         restore(item, st)
+        -- no new take: Cancel in REAPER's render window (or the render failed). Everything stops here
+        if not newTk then error(ABORT, 0) end
         if newTk and not reverse and math.abs(st.D_VOL - 1) > 0.0001 and st.D_VOL > 0 then
           -- the volume is inside the render now: the item goes back to 0 dB and the new take plays at its
           -- own level; the source take goes back to full volume too (the lower volume stays only inside the render)
@@ -992,6 +1018,7 @@ function doRender()
     if not any then status = "Variations: Chaos is switched off on every plugin" return end
   end
   local editPos = r.GetCursorPosition()
+  local selWas = selectedGuids()
   -- folder mix: the folder item is replaced by the mix of its children, on a new track; the chain works on that
   local folderMix = (cfg.proc == 3)
   local OUTM = folderMix and 1 or cfg.out         -- where the render goes once the items are known
@@ -1002,7 +1029,7 @@ function doRender()
     local mix, err = makeFolderMix(work, cfg.out == 4)
     r.PreventUIRefresh(-1)
     if not mix then
-      r.Undo_EndBlock("GBFR BeaRender: folder mix failed", -1)
+      rollBack("GBFR BeaRender: folder mix failed", selWas)
       status = err return
     end
     work = mix
@@ -1197,6 +1224,16 @@ function doRender()
   if snap then
     notBack = restoreChain(holder, snap)
     scheduleRestore(holder, snap)
+  end
+  if not okPass and errPass == ABORT then        -- Cancel: the project goes back as it was, nothing is kept
+    r.DeleteTrack(tmp)
+    r.PreventUIRefresh(-1)
+    rollBack("GBFR BeaRender: render cancelled", selWas)
+    LAST_RENDER = nil
+    SLOT_HOLD = r.time_precise() + 3.0
+    SLOT_BASE = nil
+    status = "Render cancelled: everything is as before"
+    return
   end
   if not okPass then
     -- a pass failed: clean up, keep what was done (Ctrl+Z undoes it), say what happened

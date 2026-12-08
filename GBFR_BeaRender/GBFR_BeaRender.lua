@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.7
+-- @version 1.1.8
 -- @changelog
+--   1.1.8 Cancel in REAPER's render window now stops the whole job and leaves the project as it was
 --   1.1.7 History now has two lists, Variations and Chains: play each version of the last render, click it to load its plugins, right-click to save it
 --   1.1.6 Process menu: Clip by clip says that with a folder item only the child clips are rendered; shorter description for Folder
 --   1.1.5 Reset (and right-click on Result) now goes to New item right, which is also the default on a new install

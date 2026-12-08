@@ -4,7 +4,7 @@ Scripts for [REAPER](https://www.reaper.fm), made by GBFR.
 
 | Script | What it does | Version |
 |---|---|---|
-| [GBFR BeaRender](GBFR_BeaRender) | Inspired by AudioSuite in Pro Tools: prints your plugins onto your audio, with Repeat to run them again, Chaos to randomize the settings and Variations to get several versions at once. | 1.1.7 |
+| [GBFR BeaRender](GBFR_BeaRender) | Inspired by AudioSuite in Pro Tools: prints your plugins onto your audio, with Repeat to run them again, Chaos to randomize the settings and Variations to get several versions at once. | 1.1.8 |
 
 ## Install with ReaPack
 

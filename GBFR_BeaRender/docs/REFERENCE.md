@@ -4,7 +4,7 @@ This is the long version. For a quick visual introduction see the [README](../RE
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and Variations are built in.
 
-Version 1.1.7 · by GBFR
+Version 1.1.8 · by GBFR
 
 <p align="center"><img src="../images/screenshot.png" alt="GBFR BeaRender" width="360"></p>
 
@@ -43,6 +43,8 @@ The first launch creates a track called **BEARENDER** at the top of the project.
 4. **Preview** to listen, **RENDER** to print.
 
 Your original take stays untouched. Ctrl+Z (Cmd+Z on macOS) undoes a whole render in one step.
+
+Pressing **Cancel** in REAPER's render window (then OK on REAPER's message) stops every remaining clip, pass and variation, and the project goes back as it was before. The same happens if a render fails.
 
 ## Options
 

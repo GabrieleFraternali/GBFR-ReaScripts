@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.7 · by GBFR
+Version 1.1.8 · by GBFR
 
 ---
 
@@ -23,7 +23,7 @@ Version 1.1.7 · by GBFR
 | You press | **Render** |
 | You get | the same sound with the effects printed in, as a new take, a new item or a new track |
 
-Your original audio is not overwritten, and Ctrl+Z undoes the whole render in one step.
+Your original audio is not overwritten, and Ctrl+Z undoes the whole render in one step. **Cancel** in REAPER's render window stops the whole job and leaves your project as it was.
 
 ---
 
