@@ -38,7 +38,7 @@ The first launch creates a track called **BEARENDER** at the top of the project.
 ## How it works
 
 1. Select the items you want to process.
-2. **Current FX**: click **+ Add FX** and add plugins, or load a saved chain from **FX Chains**.
+2. **Current FX**: click the **+** row and add plugins, or load a saved chain from **FX Chains**.
 3. Set the options: four sliders (Handles, Tail, Repeat, Chaos), six dropdown tiles (Process, Mode, Playlist, Name, Normalize, Result) and the Channels strip.
 4. **Preview** to listen, **RENDER** to print.
 

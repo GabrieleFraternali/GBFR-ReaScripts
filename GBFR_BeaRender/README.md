@@ -1,6 +1,6 @@
 # GBFR BeaRender 🐻
 
-**A free script for REAPER that prints your plugins into your audio, and can mangle it on purpose.**
+**A free REAPER script that prints your plugins onto your audio, once or many times in a row.**
 
 Select a clip, add your plugins, press **Render**. If you've used AudioSuite in Pro Tools, you already know the idea. BeaRender adds two things of its own:
 
@@ -30,7 +30,7 @@ Your original audio is not overwritten, and Ctrl+Z undoes the whole render in on
 
 1. **Select** an item in REAPER.
 2. Open **GBFR_BeaRender** from the Actions list.
-3. Click **+ Add FX** and pick your plugins.
+3. Click the **+** row and pick your plugins.
 4. Press **Preview** (Ctrl+Space). The item loops while you turn the knobs.
 5. Press **Render** (Enter).
 
@@ -45,7 +45,7 @@ To choose where the render goes, use the **Result** menu:
 
 ---
 
-## 🔁 Repeat: render the render
+## Repeat: render the render
 
 <p align="center"><img src="images/repeat_sliders.png" alt="Repeat set to x3" width="460"></p>
 
@@ -55,7 +55,7 @@ Set **Repeat** to x3 and BeaRender does this in one click:
 original  →  pass 1  →  pass 2  →  pass 3  ← this is what you get
 ```
 
-Each pass goes through your plugins again, starting from the pass before. A reverb gets washed out, a distortion gets heavier, a pitch shifter keeps climbing.
+Each pass goes through your plugins again, starting from the pass before. For example, a reverb gets more washed out with every pass, and a pitch shifter keeps climbing.
 
 You keep two takes, the original and the last pass. The ones in between are deleted.
 
@@ -63,7 +63,7 @@ You keep two takes, the original and the last pass. The ones in between are dele
 
 ---
 
-## 🎲 Chaos: let it surprise you
+## Chaos: random changes on each pass
 
 Chaos works together with Repeat, so set Repeat to x2 or more.
 
@@ -71,9 +71,9 @@ Chaos works together with Repeat, so set Repeat to x2 or more.
 2. **Every pass after that** moves the parameters at random, around your settings.
 3. **At the end** your plugins go back to how you left them.
 
-The **Chaos** slider decides how far the parameters can move. Low values give small changes. High values can take you somewhere completely different.
+The **Chaos** slider decides how far the parameters can move. Low values give small changes. High values can make the result sound completely different.
 
-Every time you press Render the dice are rolled again. To collect several variations of one sound, set **Result** to *New track*, select the original again and render once more.
+Chaos picks new random values every time you press Render. To collect several variations of one sound, set **Result** to *New track*, select the original again and render once more.
 
 *Preview is off while Chaos is above 0, because every render comes out different.*
 
@@ -96,7 +96,7 @@ Maybe you want the reverb size to move but not the pre-delay. **Right-click the 
 - **All** and **None** act on what the search shows.
 - **Default** goes back to the starting choice.
 
-The same list is used by the dice and by Chaos. By default, things like mix, output level, bypass and the look of the plugin window are left alone.
+The dice and Chaos share this list. By default, things like mix, output level, bypass and the look of the plugin window are left alone.
 
 A **left click** on the zigzag symbol switches Chaos off for that plugin altogether.
 
@@ -108,7 +108,7 @@ A **left click** on the zigzag symbol switches Chaos off for that plugin altoget
 
 <p align="center"><img src="images/part_header.png" alt="Header" width="480"></p>
 
-It shows how many items are selected, so you know what the next render will touch. On the right: the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
+It shows how many items are selected, so you know what the next render will process. On the right: the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
 
 ### Tabs, slots and History
 
@@ -212,9 +212,24 @@ Saved chains appear in **FX Chains**. The five round **slots** keep your favouri
 
 ### Toolbar icons
 
-<p align="center"><img src="images/toolbar.png" alt="Toolbar icons" width="320"></p>
+<table align="center">
+<tr>
+<td align="center"><img src="images/icon_main.png" alt="Main window icon" width="48"></td>
+<td align="center"><img src="images/icon_preview.png" alt="Preview icon" width="48"></td>
+<td align="center"><img src="images/icon_render.png" alt="Render icon" width="48"></td>
+<td align="center"><img src="images/icon_previous.png" alt="Previous clip icon" width="48"></td>
+<td align="center"><img src="images/icon_next.png" alt="Next clip icon" width="48"></td>
+</tr>
+<tr>
+<td align="center">Main window</td>
+<td align="center">Preview</td>
+<td align="center">Render</td>
+<td align="center">Previous clip</td>
+<td align="center">Next clip</td>
+</tr>
+</table>
 
-Bear icons for the main window and for Preview, Render, Previous clip and Next clip. Right-click a toolbar, choose *Customize toolbar*, add the script and pick its icon.
+Bear icons for the main window and the four helper actions. Right-click a toolbar, choose *Customize toolbar*, add the script and pick its icon.
 
 ### Settings
 
