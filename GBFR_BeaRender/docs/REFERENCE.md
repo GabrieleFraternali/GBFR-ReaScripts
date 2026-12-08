@@ -4,7 +4,7 @@ This is the long version. For a quick visual introduction see the [README](../RE
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and Variations are built in.
 
-Version 1.1.0 · by GBFR
+Version 1.1.1 · by GBFR
 
 <p align="center"><img src="../images/screenshot.png" alt="GBFR BeaRender" width="360"></p>
 
@@ -145,7 +145,7 @@ Preview is off while Chaos would change the render and in Reverse + tail mode: e
 
 ## Settings (gear in the header)
 
-In this order: *Use the new take* (Current item: the render becomes the active take; on by default), *Snap to markers*, *Gap*, *Keep the level* (with Repeat; on by default), *Keep the original take clean* (no plugins left on the source take), *Keep the whole file* (the item keeps your cut, but the whole audio file goes through the chain and stays inside the new take; Clip by clip, Normal mode only; off by default), *Several clips: one after the other*, *Show tooltips*, theme (Midnight / Dark / Light), accent colour, zoom, font, and **Reset all settings** (every option back to its factory value; chains, slots, history and your Chaos choices are kept).
+In this order: theme (Midnight / Dark / Light), colour, zoom, font; then *Use the new take* (Current item: the render becomes the active take; on by default), *Snap to markers*, *Gap*, *Keep the level* (with Repeat; on by default), *Keep the original take clean* (no plugins left on the source take), *Keep the whole file* (the item keeps your cut, but the whole audio file goes through the chain and stays inside the new take; Clip by clip, Normal mode only; off by default), *Several clips: one after the other*, *Show tooltips*, and **Reset all settings** (every option back to its factory value; chains, slots, history and your Chaos choices are kept).
 
 ## Reset button (header)
 

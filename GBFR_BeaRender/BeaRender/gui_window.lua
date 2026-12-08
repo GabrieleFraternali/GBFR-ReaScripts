@@ -439,7 +439,9 @@ function renderSummary()
   local times = math.max(1, math.floor(cfg.times))
   local vari = (cfg.proc ~= 3) and math.max(0, math.floor(cfg.variN)) or 0
   if times <= 1 and vari == 0 then return nil end
-  local files = math.max(1, selInfo().n) * math.max(1, vari)
+  local n = selInfo().n
+  if n == 0 then return nil end                      -- nothing selected: no count to show
+  local files = n * math.max(1, vari)
   local t = files .. ((files == 1) and " item" or " items")
   if times > 1 then return t, "X" .. times end   -- plain letters: spaced text cannot draw others
   return t
@@ -717,6 +719,61 @@ function drawSettings()
   local CH = ImGui.GetFrameHeight(ctx)
   local changed = false
 
+  settingsCaption("APPEARANCE")
+  -- theme
+  settingsRow("Theme")
+  local t = segmented("theme", { "Midnight", "Dark", "Light" }, cfg.theme, fieldW, CH)
+  if t ~= cfg.theme then cfg.theme = t; changed = true end
+  -- accent: colour dots + custom
+  settingsRow("Color")
+  do
+    local dl = ImGui.GetWindowDrawList(ctx)
+    local d = snap(px(16))
+    local gap = snap(px(6))
+    local x0, y0 = ImGui.GetCursorScreenPos(ctx)
+    local cy = y0 + CH / 2
+    for k, ac in ipairs(ACCENTS) do
+      local x = x0 + (k - 1) * (d + gap)
+      ImGui.SetCursorScreenPos(ctx, x, y0)
+      if ImGui.InvisibleButton(ctx, "##ac" .. k, d, CH) then cfg.accent = ac; changed = true end
+      local on = (cfg.accent == ac)
+      ImGui.DrawList_AddCircleFilled(dl, x + d / 2, cy, d / 2 - px(1), A(ac), 24)
+      if on then
+        ImGui.DrawList_AddCircle(dl, x + d / 2, cy, d / 2 + px(1.5), C.bright, 24, px(1.5))
+      elseif ImGui.IsItemHovered(ctx) then
+        ImGui.DrawList_AddCircle(dl, x + d / 2, cy, d / 2 + px(1.5), C.faint, 24, px(1.5))
+      end
+    end
+    ImGui.SetCursorScreenPos(ctx, x0, y0)
+    ImGui.Dummy(ctx, 1, CH)
+  end
+  -- zoom
+  settingsRow("Zoom")
+  ImGui.SetNextItemWidth(ctx, fieldW)
+  local z = dropdown("##zoom", { { "Auto", "The interface grows with the window width." },
+    { "100 %", "Compact size, for small spaces." }, { "125 %", "Normal size." }, { "150 %", "A bit bigger." },
+    { "200 %", "Bigger." }, { "250 %", "Double size." } },
+    cfg.zoom + 1) - 1
+  if z ~= cfg.zoom then cfg.zoom = z; changed = true end
+  -- font
+  settingsRow("Font")
+  ImGui.SetNextItemWidth(ctx, fieldW)
+  local items = {}
+  for k, f in ipairs(FONT_CHOICES) do
+    items[k] = { f[1], (k == 1) and "Default font of the interface (Fredoka if installed, otherwise Segoe UI)." or "Font of the whole interface (only fonts installed on this computer are listed)." }
+  end
+  local cur = fontIndex()
+  local fsel = dropdown("##font", items, cur)
+  if fsel ~= cur then cfg.fontName = FONT_CHOICES[fsel][3]; changed = true; U.fontDirty = true end
+
+  ImGui.Dummy(ctx, 0, px(2))
+  ImGui.SetCursorPosX(ctx, pad + px(70))
+  if textButton("##resetapp", "Reset appearance", px(140), CH) then
+    cfg.theme, cfg.accent, cfg.zoom, cfg.fontName, cfg.sepH = 1, 0x13BD99, 0, "default", 16
+    U.fontDirty = true
+    changed = true
+  end
+
   settingsCaption("RENDER")
   local nt = switch("##usenew", "Use the new take",
     "After a render the new take is the active one. Turn off to keep the original active, with the render " ..
@@ -765,61 +822,6 @@ function drawSettings()
   local tp = switch("##tips", "Show tooltips",
     "The small help boxes that appear when the mouse rests on a button or field. Turn off once you know the window.", cfg.tips ~= 0)
   if (tp and 1 or 0) ~= cfg.tips then cfg.tips = tp and 1 or 0; changed = true end
-
-  settingsCaption("APPEARANCE")
-  -- theme
-  settingsRow("Theme")
-  local t = segmented("theme", { "Midnight", "Dark", "Light" }, cfg.theme, fieldW, CH)
-  if t ~= cfg.theme then cfg.theme = t; changed = true end
-  -- accent: colour dots + custom
-  settingsRow("Accent")
-  do
-    local dl = ImGui.GetWindowDrawList(ctx)
-    local d = snap(px(16))
-    local gap = snap(px(6))
-    local x0, y0 = ImGui.GetCursorScreenPos(ctx)
-    local cy = y0 + CH / 2
-    for k, ac in ipairs(ACCENTS) do
-      local x = x0 + (k - 1) * (d + gap)
-      ImGui.SetCursorScreenPos(ctx, x, y0)
-      if ImGui.InvisibleButton(ctx, "##ac" .. k, d, CH) then cfg.accent = ac; changed = true end
-      local on = (cfg.accent == ac)
-      ImGui.DrawList_AddCircleFilled(dl, x + d / 2, cy, d / 2 - px(1), A(ac), 24)
-      if on then
-        ImGui.DrawList_AddCircle(dl, x + d / 2, cy, d / 2 + px(1.5), C.bright, 24, px(1.5))
-      elseif ImGui.IsItemHovered(ctx) then
-        ImGui.DrawList_AddCircle(dl, x + d / 2, cy, d / 2 + px(1.5), C.faint, 24, px(1.5))
-      end
-    end
-    ImGui.SetCursorScreenPos(ctx, x0, y0)
-    ImGui.Dummy(ctx, 1, CH)
-  end
-  -- zoom
-  settingsRow("Zoom")
-  ImGui.SetNextItemWidth(ctx, fieldW)
-  local z = dropdown("##zoom", { { "Auto", "The interface grows with the window width." },
-    { "100 %", "Compact size, for small spaces." }, { "125 %", "Normal size." }, { "150 %", "A bit bigger." },
-    { "200 %", "Bigger." }, { "250 %", "Double size." } },
-    cfg.zoom + 1) - 1
-  if z ~= cfg.zoom then cfg.zoom = z; changed = true end
-  -- font
-  settingsRow("Font")
-  ImGui.SetNextItemWidth(ctx, fieldW)
-  local items = {}
-  for k, f in ipairs(FONT_CHOICES) do
-    items[k] = { f[1], (k == 1) and "Default font of the interface (Fredoka if installed, otherwise Segoe UI)." or "Font of the whole interface (only fonts installed on this computer are listed)." }
-  end
-  local cur = fontIndex()
-  local fsel = dropdown("##font", items, cur)
-  if fsel ~= cur then cfg.fontName = FONT_CHOICES[fsel][3]; changed = true; U.fontDirty = true end
-
-  ImGui.Dummy(ctx, 0, px(2))
-  ImGui.SetCursorPosX(ctx, pad + px(70))
-  if textButton("##resetapp", "Reset appearance", px(140), CH) then
-    cfg.theme, cfg.accent, cfg.zoom, cfg.fontName, cfg.sepH = 1, 0x13BD99, 0, "default", 16
-    U.fontDirty = true
-    changed = true
-  end
 
   settingsCaption("RESET")
   local confirm = U.resetT and (r.time_precise() - U.resetT < 4)

@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.0
+-- @version 1.1.1
 -- @changelog
+--   1.1.1 Settings: Appearance (theme and colour) comes first, "Accent" is now "Color"; the Render button no longer shows an item count when nothing is selected
 --   1.1.0 New: Variations (several different renders from the original, each with its own Chaos; takes the place of the Playlist menu, now Settings > Use the new take); Result > At edit cursor; new items in a row keep a gap and snap to project markers; Reset button for the render controls; Render and Preview show Repeat and the item count; settings reordered. Fixed: one Ctrl+Z undoes a render with Chaos; Preview with Process > Folder works with only the folder item selected
 --   1.0.18 Preview no longer stays in the undo history (Ctrl+Z skips it, plugin changes made while previewing can still be undone); preview copies are named BR_PREVIEW; plugins left offline by Ctrl+Z come back online when you use the window
 --   1.0.17 Back to the look of 1.0.15 (title and spacing of 1.0.16 undone)

@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.0 · by GBFR
+Version 1.1.1 · by GBFR
 
 ---
 
@@ -112,7 +112,9 @@ A **left click** on the zigzag symbol switches Chaos off for that plugin altoget
 
 ## Variations: several versions in one click
 
-Press **+** on the **Variations** counter and raise **Chaos**.
+Press **+** on the **Variations** counter and raise **Chaos**. If Chaos is still at zero, the slider asks you to raise it.
+
+<p align="center"><img src="images/variations.png" alt="Variations set to 5, Chaos asking to be raised" width="460"></p>
 
 ```
 original  →  variation 1
@@ -190,6 +192,8 @@ Drag to change a value, Ctrl+click to type it, right-click to reset it.
 
 ### The menus and the Variations counter
 
+<p align="center"><img src="images/part_tiles.png" alt="Process, Mode, Variations, Name, Normalize and Result" width="480"></p>
+
 | Control | Choices |
 |---|---|
 | Process | Clip by clip, or a whole folder mixed down |
@@ -265,7 +269,7 @@ Bear icons for the main window and the four helper actions. Right-click a toolba
 
 <p align="center"><img src="images/settings.png" alt="Settings" width="300"></p>
 
-Render options first (use the new take, snap to markers, gap, keep the level and more), then Preview, tooltips, and the look: theme, accent colour, zoom and font.
+The look first (theme, colour, zoom and font), then the render options (use the new take, snap to markers, gap, keep the level and more), Preview and tooltips.
 
 ---
 
