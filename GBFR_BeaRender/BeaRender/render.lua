@@ -967,7 +967,7 @@ local function makeFolderMix(folders, muteOrig)
     local it = stemTr and r.CountTrackMediaItems(stemTr) > 0 and r.GetTrackMediaItem(stemTr, 0)
     if not it then
       r.GetSet_LoopTimeRange(true, false, ts, te, false)
-      return nil, "The folder mix could not be rendered"
+      return nil, "Render cancelled: everything is as before"
     end
     moveAfterFolder(stemTr, ftr)
     local _, nm = r.GetSetMediaTrackInfo_String(ftr, "P_NAME", "", false)

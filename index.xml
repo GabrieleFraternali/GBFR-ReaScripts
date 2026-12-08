@@ -4,8 +4,8 @@
   <category name="Rendering">
     <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR_BeaRender">
       <metadata><description><![CDATA[Offline FX rendering for REAPER: select items, build a plugin chain, press RENDER and every item gets a new take with the chain printed into it. Requires ReaImGui.]]></description></metadata>
-      <version name="1.1.8" author="GBFR" time="2026-12-08T20:52:09Z">
-        <changelog><![CDATA[1.1.8 Cancel in REAPER's render window now stops the whole job and leaves the project as it was]]></changelog>
+      <version name="1.1.9" author="GBFR" time="2026-12-08T21:05:12Z">
+        <changelog><![CDATA[1.1.9 Cancel during a folder mix now says Render cancelled instead of an error]]></changelog>
         <source main="main" file="GBFR_BeaRender.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender.lua</source>
         <source main="main" file="GBFR_BeaRender - Preview.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Preview.lua</source>
         <source main="main" file="GBFR_BeaRender - Render.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Render.lua</source>
