@@ -1,4 +1,4 @@
--- @description GBFR BeaRender (offline FX render to new takes for REAPER)
+-- @description GBFR_BeaRender
 -- @author GBFR
 -- @version 1.0.18
 -- @changelog

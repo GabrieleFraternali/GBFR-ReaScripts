@@ -2,7 +2,7 @@
 <index version="1" name="GBFR ReaScripts">
   <metadata><link rel="website">https://github.com/GabrieleFraternali/GBFR-ReaScripts</link></metadata>
   <category name="Rendering">
-    <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR BeaRender (offline FX render to new takes)">
+    <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR_BeaRender">
       <metadata><description><![CDATA[Offline FX rendering for REAPER: select items, build a plugin chain, press RENDER and every item gets a new take with the chain printed into it. Requires ReaImGui.]]></description></metadata>
       <version name="1.0.18" author="GBFR" time="2026-12-08T18:12:13Z">
         <changelog><![CDATA[1.0.18 Preview no longer stays in the undo history (Ctrl+Z skips it, plugin changes made while previewing can still be undone); preview copies are named BR_PREVIEW; plugins left offline by Ctrl+Z come back online when you use the window]]></changelog>
