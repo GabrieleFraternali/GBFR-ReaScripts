@@ -581,7 +581,7 @@ end
 function historyToSlot(e, k)
   local txt = readFile(e.path)
   if not txt then status = "Could not read that history entry" return end
-  local set = readFile(HIST_DIR .. SEP .. e.file .. ".gbfras") or settingsText()
+  local set = readFile((e.dir or HIST_DIR) .. SEP .. e.file .. ".gbfras") or settingsText()
   r.RecursiveCreateDirectory(SLOT_DIR, 0)
   writeFile(slotPath(k) .. ".RfxChain", txt)
   writeFile(slotPath(k) .. ".gbfras", set)
@@ -601,7 +601,7 @@ function historyToChain(e)
   r.RecursiveCreateDirectory(SAVE_DIR, 0)
   local base = SAVE_DIR .. SEP .. nm
   if not writeFile(base .. ".RfxChain", txt) then status = "Could not write " .. nm return end
-  local set = readFile(HIST_DIR .. SEP .. e.file .. ".gbfras")
+  local set = readFile((e.dir or HIST_DIR) .. SEP .. e.file .. ".gbfras")
   if set then writeFile(base .. ".gbfras", set) else os.remove(base .. ".gbfras") end
   scanChains()
   status = "Saved " .. nm .. " in FX Chains"
@@ -612,4 +612,138 @@ function historyDelete(e)
   os.remove(HIST_DIR .. SEP .. e.file .. ".gbfras")
   scanHistory()
   status = "Removed from the history"
+end
+
+---------------------------------------------------------------------------
+-- Variations of the last render (History > Variations): temporary, gone at the next one or on close.
+-- Each keeps the plugins as its last pass left them, and the items it made (by GUID)
+---------------------------------------------------------------------------
+VARI_DIR = r.GetResourcePath() .. SEP .. "Data" .. SEP .. "GBFR BeaRender" .. SEP .. "Variations"
+VARI = { list = {} }
+
+function variCapture(holder)
+  return { chain = chainText(holder), set = settingsFileText(holder) }
+end
+
+function variClear()
+  stopVariPlay()
+  for _, e in ipairs(VARI.list) do
+    os.remove(e.path)
+    os.remove(VARI_DIR .. SEP .. e.file .. ".gbfras")
+  end
+  VARI.list, VARI.seen = {}, nil
+end
+
+function variStore(states, placed, made, times)
+  variClear()
+  r.RecursiveCreateDirectory(VARI_DIR, 0)
+  for v = 1, made do
+    local st = states[v]
+    if st and st.chain and placed[v] then
+      local file = "Variation " .. v
+      local path = VARI_DIR .. SEP .. file .. ".RfxChain"
+      if writeFile(path, st.chain) then
+        writeFile(VARI_DIR .. SEP .. file .. ".gbfras", st.set)
+        table.insert(VARI.list, { n = v, name = file, file = file, dir = VARI_DIR, path = path, template = true,
+                                  times = times, items = placed[v] })
+      end
+    end
+  end
+end
+
+-- the items of a variation that are still in the project (looked up again only when the project changes)
+function variItems(e)
+  local count = r.GetProjectStateChangeCount(0)
+  if VARI.seen ~= count then
+    VARI.seen, VARI.byGuid = count, {}
+    for i = 0, r.CountMediaItems(0) - 1 do
+      local it = r.GetMediaItem(0, i)
+      local _, g = r.GetSetMediaItemInfo_String(it, "GUID", "", false)
+      VARI.byGuid[g] = it
+    end
+  end
+  local out = {}
+  for _, x in ipairs(e.items) do
+    local it = VARI.byGuid[x.item]
+    if it and r.ValidatePtr(it, "MediaItem*") then
+      for t = 0, r.CountTakes(it) - 1 do
+        local tk = r.GetTake(it, t)
+        if tk then
+          local _, g = r.GetSetMediaItemTakeInfo_String(tk, "GUID", "", false)
+          if g == x.take then out[#out + 1] = { item = it, take = tk } break end
+        end
+      end
+    end
+  end
+  return out
+end
+
+function stopVariPlay()
+  local p = VPLAY
+  if not p then return end
+  VPLAY = nil
+  if r.GetPlayState() & 1 == 1 then r.OnStopButton() end
+  for _, s in ipairs(p.solo) do
+    if r.ValidatePtr(s.track, "MediaTrack*") then r.SetMediaTrackInfo_Value(s.track, "I_SOLO", s.was) end
+  end
+  r.GetSetRepeat(p.rep)
+  r.SetEditCurPos(p.cursor, false, false)
+end
+
+-- select the items of the variation, bring them into view and play only them, once
+function playVari(e)
+  local again = VPLAY and VPLAY.e == e
+  stopVariPlay()
+  if again then return end
+  stopPreview()
+  local list = variItems(e)
+  if #list == 0 then status = e.name .. ": its items are no longer in the project" return end
+  if r.GetPlayState() & 1 == 1 then r.OnStopButton() end
+  local p = { e = e, solo = {}, cursor = r.GetCursorPosition(), rep = r.GetSetRepeat(-1), frames = 0 }
+  local mine = {}
+  -- one item at a time: SelectAllMediaItems adds "Unselect all items" to the undo list, and then
+  -- the first Ctrl+Z would no longer undo the render
+  for i = 0, r.CountMediaItems(0) - 1 do r.SetMediaItemSelected(r.GetMediaItem(0, i), false) end
+  for _, x in ipairs(list) do
+    local pos = r.GetMediaItemInfo_Value(x.item, "D_POSITION")
+    p.from = math.min(p.from or pos, pos)
+    p.to = math.max(p.to or 0, pos + r.GetMediaItemInfo_Value(x.item, "D_LENGTH"))
+    r.SetActiveTake(x.take)                       -- Current item: this version becomes the active take
+    r.SetMediaItemSelected(x.item, true)
+    mine[r.GetMediaItem_Track(x.item)] = true
+  end
+  local selected, first = {}, nil
+  for i = 0, r.CountTracks(0) - 1 do
+    local tr = r.GetTrack(0, i)
+    selected[tr] = r.IsTrackSelected(tr)
+    p.solo[#p.solo + 1] = { track = tr, was = r.GetMediaTrackInfo_Value(tr, "I_SOLO") }
+    r.SetMediaTrackInfo_Value(tr, "I_SOLO", mine[tr] and 2 or 0)
+    if mine[tr] and not first then first = tr end
+  end
+  if first then                                   -- scroll to the track, then your track selection again
+    r.SetOnlyTrackSelected(first)
+    r.Main_OnCommand(40913, 0)
+    for tr, on in pairs(selected) do r.SetTrackSelected(tr, on) end
+  end
+  r.GetSetRepeat(0)
+  r.SetEditCurPos(p.from, true, false)
+  r.UpdateArrange()
+  VPLAY = p
+  r.OnPlayButton()
+  status = "Playing " .. e.name
+end
+
+-- every frame: stop at the end of the variation, or tidy up if you stopped it yourself
+function variTick()
+  local p = VPLAY
+  if not p then return end
+  p.frames = p.frames + 1
+  if p.frames < 4 then return end
+  if r.GetPlayState() & 1 == 0 or r.GetPlayPosition() >= p.to then stopVariPlay() end
+end
+
+function loadVari(e)
+  stopVariPlay()
+  loadChain(e, false, false)
+  status = e.name .. " loaded" .. ((e.times > 1) and "  ·  plugins of its last pass" or "")
 end

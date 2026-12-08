@@ -473,6 +473,15 @@ local function addRecordItem(track, pos, rec, name)
   return n
 end
 
+-- Variations: which item (and take) each version ended up in, for the Variations list in History
+local function notePlaced(placed, v, item, take)
+  if not placed then return end
+  local _, ig = r.GetSetMediaItemInfo_String(item, "GUID", "", false)
+  local _, tg = r.GetSetMediaItemTakeInfo_String(take or r.GetActiveTake(item), "GUID", "", false)
+  placed[v] = placed[v] or {}
+  table.insert(placed[v], { item = ig, take = tg })
+end
+
 local function newResultTrack(src, below, suffix)
   local idx = math.floor(r.GetMediaTrackInfo_Value(src, "IP_TRACKNUMBER")) + below   -- 1-based = index of the track below
   r.InsertTrackAtIndex(idx, false)
@@ -645,7 +654,7 @@ end
 -- New track with folder children: one copy of the whole folder per version (tracks, their settings and the folder
 -- item), holding that version of the clips. lists[item] = records; nameFor(item, v, rec) = take name or nil.
 -- Returns the new items and handled[item] = true for the items dealt with here
-local function folderCopies(order, lists, groupOf, mute, nameFor)
+local function folderCopies(order, lists, groupOf, mute, nameFor, placed)
   local newItems, handled, groups, members = {}, {}, {}, {}
   for _, it in ipairs(order) do
     local g = groupOf[it]
@@ -708,6 +717,7 @@ local function folderCopies(order, lists, groupOf, mute, nameFor)
         if rec then
           local dest = copy[indexOf[r.GetMediaItem_Track(it)]]
           newItems[#newItems + 1] = addRecordItem(dest, rec.pos, rec, nameFor and nameFor(it, v, rec))
+          notePlaced(placed, v, newItems[#newItems])
         end
       end
     end
@@ -783,7 +793,7 @@ function redirectOutput(items, orig, startTakes, editPos, groupOf)
 end
 
 -- Variations: results[item] holds one record per variation; the original items are already as before
-function placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
+function placeVariations(items, orig, results, editPos, tag, groupOf, folderMix, placed)
   local newItems, trackFor = {}, {}
   local mode = folderMix and 6 or cfg.out           -- 6: the versions of a folder mix, in a row on its new track
   local order = byPosition(items, orig)
@@ -807,7 +817,7 @@ function placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
       if groupOf[it] and results[it] and r.ValidatePtr(it, "MediaItem*") then names[it] = namer(it) end
     end
     newItems, handled = folderCopies(order, results, groupOf, mode == 4,
-                                     function(it, v, rec) return names[it](v, rec) end)
+                                     function(it, v, rec) return names[it](v, rec) end, placed)
   end
   for _, it in ipairs(order) do
     local o, list = orig[it], results[it]
@@ -830,6 +840,7 @@ function placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
         for v, rec in ipairs(list) do
           local nt = addRecordTake(it, rec, nameFor(v, rec))
           firstTake = firstTake or nt
+          notePlaced(placed, v, it, nt)
         end
         r.SetActiveTake((cfg.use == 1) and firstTake or was)
         newItems[#newItems + 1] = it
@@ -860,6 +871,7 @@ function placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
             dest = trackFor[src][v]
           end
           newItems[#newItems + 1] = addRecordItem(dest, pos, rec, nameFor(v, rec))
+          notePlaced(placed, v, newItems[#newItems])
         end
         if mode == 4 then r.SetMediaItemInfo_Value(it, "B_MUTE", 1) end
         if mode == 6 then r.DeleteTrackMediaItem(src, it) end   -- only the versions stay, not the plain mix
@@ -944,6 +956,7 @@ local function makeFolderMix(folders, muteOrig)
 end
 
 function doRender()
+  stopVariPlay()
   stopPreview()
   ensureHolderOnline()
   local holder = findHolder()
@@ -1146,6 +1159,7 @@ function doRender()
   end
 
   local results, made = {}, 0                       -- Variations: records per item, finished variations
+  local states = {}                                 -- Variations: the plugins as each version left them
   local okPass, errPass = true, nil
   for v = 1, nVar do
     if v > 1 then                                   -- the items were put back: their takes are new objects
@@ -1173,6 +1187,7 @@ function doRender()
           end
         end
       end
+      states[v] = variCapture(holder)             -- before the next version moves the plugins again
       putBack()
     end
     made = v
@@ -1204,7 +1219,9 @@ function doRender()
   if variOn then
     done = 0
     for _, it in ipairs(items) do if results[it] then done = done + 1 end end
-    newItems = placeVariations(items, orig, results, editPos, tag, groupOf, folderMix)
+    local placed = {}
+    newItems = placeVariations(items, orig, results, editPos, tag, groupOf, folderMix, placed)
+    variStore(states, placed, made, times)
   elseif OUTM > 1 then
     newItems = redirectOutput(items, orig, startTakes, editPos, groupOf)
   end

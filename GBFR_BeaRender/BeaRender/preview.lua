@@ -434,5 +434,6 @@ function previewTick()
 end
 
 function togglePreview()
+  stopVariPlay()
   if pv then stopPreview() else startPreview() end
 end

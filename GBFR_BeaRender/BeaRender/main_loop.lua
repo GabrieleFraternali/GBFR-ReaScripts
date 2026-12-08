@@ -165,6 +165,7 @@ function loop()
   if pv and (chaosOn() or cfg.mode == 2) then stopPreview() end
   syncPreview()
   previewTick()
+  variTick()
   -- status messages fade back to the hints after a few seconds
   if status ~= lastStatus then lastStatus, statusT = status, r.time_precise() end
   if status ~= "" and r.time_precise() - statusT > 4 then status = "" end
@@ -225,6 +226,7 @@ function loop()
 end
 
 function onExit()
+  variClear()
   stopPreview()
   restoreTrackSel()
   setHolderOnline(false)

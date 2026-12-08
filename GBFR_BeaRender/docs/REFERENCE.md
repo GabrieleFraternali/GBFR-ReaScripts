@@ -4,7 +4,7 @@ This is the long version. For a quick visual introduction see the [README](../RE
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and Variations are built in.
 
-Version 1.1.6 · by GBFR
+Version 1.1.7 · by GBFR
 
 <p align="center"><img src="../images/screenshot.png" alt="GBFR BeaRender" width="360"></p>
 
@@ -119,11 +119,17 @@ Shortcuts work while the BeaRender window has focus. On macOS read **Cmd** for C
 | Drag a chain onto Current FX | Insert at that position |
 | Enter in the search box | Load the first match |
 | Slots 1-5 (right side, next to History) | Click an empty slot: save the current chain there. Click a full one: load it. A slot you loaded or saved follows every change you make. Ctrl+click or right-click: save the current chain over it. Alt+click: empty it |
-| History button | Opens a list: each chain you rendered with, once; rendering again with the same chain moves it to the top |
-| History: click | Reload that chain and its settings |
-| History: Ctrl+click | Reload and render again |
-| History: right-click | Save as chain, save in slot 1-5, or remove from the history |
-| History: Clear history | Delete the whole history (button at the bottom of the list) |
+| History button | Opens two lists: *Variations* (shown first) and *Chains* |
+| Variations: ▶ | Select that version of the last render in the timeline and play only it, once. Click again to stop |
+| Variations: click | Load its plugins and render controls (with Repeat, as the last pass left them) |
+| Variations: right-click | Save as chain, or save in slot 1-5 |
+| Chains | Each chain you rendered with, once; rendering again with the same chain moves it to the top |
+| Chains: click | Reload that chain and its settings |
+| Chains: Ctrl+click | Reload and render again |
+| Chains: right-click | Save as chain, save in slot 1-5, or remove from the history |
+| Chains: Clear history | Delete the whole history (button at the bottom of the list) |
+
+The Variations list is temporary: the next render with Variations replaces it and closing BeaRender empties it. A row whose items are no longer in the project has its ▶ greyed out.
 
 ### Sliders and fields
 

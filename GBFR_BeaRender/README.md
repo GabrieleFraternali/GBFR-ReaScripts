@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.6 · by GBFR
+Version 1.1.7 · by GBFR
 
 ---
 
@@ -136,6 +136,18 @@ Repeat and Variations are different things. **Repeat** says how many times the F
 
 Variations need Chaos above 0. With Process > Folder the folder is mixed down once and its versions sit in a row on the new track. With Process > Clip on a selected folder item, the child clips of each version keep the same distance from each other, and Result > New track makes a copy of the whole folder for each version.
 
+### Find the variation you like
+
+<p align="center"><img src="images/history_variations.png" alt="History, Variations list" width="401"></p>
+
+Open **History**: it starts on **Variations**, with one row for each version of your last render.
+
+- **▶** selects that version in the timeline, plays only it and stops at the end. Click again to stop earlier. With *Current item*, it also makes that take the active one.
+- **Click the name** to load the plugins with the settings of that version, and its render controls. With Repeat above 1 you get the settings of the last pass.
+- **Right-click** to keep it: *Save as chain* or *Save in slot*.
+
+The list is temporary: the next render with Variations replaces it, and closing BeaRender empties it. Save what you like.
+
 ---
 
 ## The window, part by part
@@ -152,7 +164,7 @@ It shows how many items are selected, so you know what the next render will proc
 
 - **Current FX** is the chain that Render will print. **FX Chains** lists your saved chains.
 - **Slots 1 to 5** keep your favourite chains one click away. Click an empty slot to save the current chain there, click a full one to load it.
-- **History** lists the chains you already rendered with.
+- **History** has two lists: the **Variations** of your last render and the **Chains** you already rendered with (see [Find the variation you like](#find-the-variation-you-like)).
 
 ### A plugin row
 
@@ -246,7 +258,9 @@ To work on the folder as one sound, set **Process** to *Folder* and select a fol
 
 <p align="center"><img src="images/tab_chains.png" alt="FX Chains tab" width="420"></p>
 
-Saved chains appear in **FX Chains**. The five round **slots** keep your favourites one click away, and **History** remembers the chains you rendered with.
+Saved chains appear in **FX Chains**. The five round **slots** keep your favourites one click away, and **History > Chains** remembers the chains you rendered with.
+
+<p align="center"><img src="images/history_chains.png" alt="History, Chains list" width="401"></p>
 
 ### Toolbar icons
 

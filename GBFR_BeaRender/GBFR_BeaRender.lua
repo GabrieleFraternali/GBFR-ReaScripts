@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.6
+-- @version 1.1.7
 -- @changelog
+--   1.1.7 History now has two lists, Variations and Chains: play each version of the last render, click it to load its plugins, right-click to save it
 --   1.1.6 Process menu: Clip by clip says that with a folder item only the child clips are rendered; shorter description for Folder
 --   1.1.5 Reset (and right-click on Result) now goes to New item right, which is also the default on a new install
 --   1.1.4 Result > New track with a folder item selected now makes a copy of the whole folder for each version; new tracks under the last child stay inside the folder; New item right is the first entry of the Result menu

@@ -1183,7 +1183,7 @@ function historyClick(e)
 end
 
 -- right-click menu on a history row: keep that chain as a file in FX Chains, or in one of the slots
-function historyMenu(e)
+function historyMenu(e, vari)
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(4), px(4))
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupBorderSize, 1)
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, px(4), px(2))
@@ -1215,8 +1215,10 @@ function historyMenu(e)
     for k = 1, SLOT_N do
       if item("##hm_slot" .. k, "Save in slot " .. k, SLOTS[k] and "replaces" or "empty") then historyToSlot(e, k) end
     end
-    ImGui.Dummy(ctx, 0, px(2)); ImGui.Separator(ctx); ImGui.Dummy(ctx, 0, px(2))
-    if item("##hm_del", "Remove from history") then historyDelete(e) end
+    if not vari then
+      ImGui.Dummy(ctx, 0, px(2)); ImGui.Separator(ctx); ImGui.Dummy(ctx, 0, px(2))
+      if item("##hm_del", "Remove from history") then historyDelete(e) end
+    end
     ImGui.EndPopup(ctx)
   end
   ImGui.PopStyleColor(ctx, 5)
@@ -1293,13 +1295,56 @@ local function histRow(dl, x, y, rw, rowH, e)
   ImGui.DrawList_PopClipRect(dl)
 end
 
+-- one Variations row: play / stop on the left, then the card that loads its plugins
+local function variRow(dl, k, e, rw, rowH)
+  local x, y = ImGui.GetCursorScreenPos(ctx)
+  x, y = snap(x), snap(y)
+  local gapX = snap(px(6))
+  local here = #variItems(e) > 0
+  local playing = VPLAY and VPLAY.e == e
+  ImGui.PushID(ctx, 1000 + k)
+  if ImGui.InvisibleButton(ctx, "##vplay", rowH, rowH) and here then playVari(e) end
+  local over = ImGui.IsItemHovered(ctx)
+  tipFor(here and "variplay" or "varigone")
+  listCard(dl, x, y, rowH, rowH, over and here)
+  local cx, cy, a = x + rowH / 2, y + rowH / 2, snap(px(6))
+  local col = (not here) and C.faint or (playing and C.line or C.text)
+  if playing then
+    ImGui.DrawList_AddRectFilled(dl, cx - a, cy - a, cx + a, cy + a, col)
+  else
+    ImGui.DrawList_AddTriangleFilled(dl, cx - a * 0.7, cy - a, cx - a * 0.7, cy + a, cx + a, cy, col)
+  end
+  local nx, nw = x + rowH + gapX, rw - rowH - gapX
+  ImGui.SetCursorScreenPos(ctx, nx, y)
+  if ImGui.Selectable(ctx, "##vload", false, ImGui.SelectableFlags_None, nw, rowH) then
+    loadVari(e)
+    U.wantTab = 1
+    U.histClose = true
+  end
+  listCard(dl, nx, y, nw, rowH, ImGui.IsItemHovered(ctx))
+  tipFor("varirow")
+  historyMenu(e, true)
+  ImGui.PopID(ctx)
+  local lineH = ImGui.GetTextLineHeight(ctx)
+  ImGui.DrawList_AddText(dl, nx + snap(px(12)), textTop(cy, lineH), C.text, e.name)
+  if e.times > 1 then
+    local note = "x" .. e.times
+    ImGui.PushFont(ctx, U.F.small)
+    local tw, th = ImGui.CalcTextSize(ctx, note)
+    ImGui.DrawList_AddText(dl, snap(nx + nw - tw - px(14)), textTop(cy, th), C.dim, note)
+    ImGui.PopFont(ctx)
+  end
+end
+
 -- History: a drop-down under the History button (replaces the old History tab).
+-- Two lists: Variations (the versions of the last render, temporary; shown first) and Chains (kept on disk).
 -- Click a row = load that chain and go back to Current FX; Ctrl+click = load and render;
 -- right-click = save as chain / in a slot / remove; "Clear history" at the bottom.
 function historyPopup(ax, ay, aw, ah)
   if U.histReq then
     U.histReq = nil
     U.histOpenT = r.time_precise()
+    U.histTab = nil                               -- it always opens on Variations
     scanHistory(); HIST.scanned = true
     ImGui.OpenPopup(ctx, "##histpop")
   end
@@ -1309,7 +1354,9 @@ function historyPopup(ax, ay, aw, ah)
   local ww = ImGui.GetWindowSize(ctx)
   local popW = snap(math.min(px(400), ww - px(16)))
   local rowH, gapY = snap(px(34)), snap(px(6))
-  local n = #HIST.items
+  local vari = (U.histTab ~= 1)
+  local rows = vari and VARI.list or HIST.items
+  local n = #rows
   local listH = (n == 0) and snap(px(34)) or math.min(n * (rowH + gapY), snap(px(330)))
   local CH = ImGui.GetFrameHeight(ctx)
   local ka = math.min(1, (r.time_precise() - (U.histOpenT or -9)) / 0.18)
@@ -1333,11 +1380,15 @@ function historyPopup(ax, ay, aw, ah)
     ImGui.DrawList_AddText(pdl, snap(tx + px(4)), textTop(ty + CH / 2, th), C.bright, "History")
     ImGui.PopFont(ctx)
     ImGui.PushFont(ctx, U.F.small)
-    local info = (n == 0) and "no renders yet" or ("last " .. n)
+    local info = vari and ((n == 0) and "" or "last render") or ((n == 0) and "no renders yet" or ("last " .. n))
     local iw, ih = ImGui.CalcTextSize(ctx, info)
     ImGui.DrawList_AddText(pdl, snap(tx + innerW - iw - px(4)), textTop(ty + CH / 2, ih), C.dim, info)
     ImGui.PopFont(ctx)
     ImGui.Dummy(ctx, innerW, CH)
+    local half = math.floor((innerW - px(6)) / 2)
+    if textButton("##tabvari", "Variations", half, CH, vari and "accent" or nil) then U.histTab = 2 end
+    ImGui.SameLine(ctx)
+    if textButton("##tabchains", "Chains", half, CH, (not vari) and "accent" or nil) then U.histTab = 1 end
     if n > 0 then
       ImGui.PushStyleColor(ctx, ImGui.Col_ChildBg, 0)
       ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, 0, 0)
@@ -1349,7 +1400,10 @@ function historyPopup(ax, ay, aw, ah)
         ImGui.PushStyleColor(ctx, ImGui.Col_Header, 0)
         ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, 0)
         ImGui.PushStyleColor(ctx, ImGui.Col_HeaderActive, 0)
-        for k, e in ipairs(HIST.items) do
+        for k, e in ipairs(rows) do
+          if vari then
+            variRow(dl, k, e, ImGui.GetContentRegionAvail(ctx) - snap(px(3)) - sbRoom(), rowH)
+          else
           local x, y = ImGui.GetCursorScreenPos(ctx)
           x, y = snap(x), snap(y)
           local rw = ImGui.GetContentRegionAvail(ctx) - snap(px(3)) - sbRoom()
@@ -1363,6 +1417,7 @@ function historyPopup(ax, ay, aw, ah)
           historyMenu(e)
           ImGui.PopID(ctx)
           histRow(dl, x, y, rw, rowH, e)
+          end
         end
         ImGui.PopStyleColor(ctx, 3)
         ImGui.PopStyleVar(ctx)
@@ -1370,13 +1425,15 @@ function historyPopup(ax, ay, aw, ah)
       end
       ImGui.PopStyleColor(ctx)
       -- clear
-      if textButton("##histclear", "Clear history", innerW, CH) then
-        clearHistory()
+      if not vari then
+        if textButton("##histclear", "Clear history", innerW, CH) then
+          clearHistory()
+        end
+        tipFor("histclear")
       end
-      tipFor("histclear")
     else
       ImGui.PushFont(ctx, U.F.normal)
-      ImGui.TextColored(ctx, C.dim, "Render something and it shows up here.")
+      ImGui.TextColored(ctx, C.dim, vari and "Render with Variations to list them here." or "Render something and it shows up here.")
       ImGui.PopFont(ctx)
     end
     if U.histClose then U.histClose = nil; ImGui.CloseCurrentPopup(ctx) end

@@ -49,5 +49,8 @@ TIPS = {
   tab3     = "The chains you rendered with, newest first (a chain already in the list moves to the top). Opens a list under the button.|Click a row=Load it;Ctrl+click=Load and render;Right-click=Save as chain / in a slot",
   histrow  = "Load this chain and its settings. A number on the right = this chain is already in that slot.|Ctrl+click=Load and render the selected items;Right-click=Save as chain / in a slot",
   histclear = "Delete the whole history.",
+  varirow  = "Load the plugins of this variation (with Repeat, as its last pass left them).|Right-click=Save as chain / in a slot",
+  variplay = "Select this variation in the timeline and play it. Click again to stop.",
+  varigone = "The items of this variation are no longer in the project.",
 }
 for k, v in pairs(TIPS) do TIPS[k] = K(v) end
