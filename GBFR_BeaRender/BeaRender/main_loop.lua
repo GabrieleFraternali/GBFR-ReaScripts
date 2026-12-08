@@ -154,7 +154,8 @@ function loop()
   if cmd ~= "" then
     r.DeleteExtState(SECTION, "cmd", false)
     if cmd == "preview" then togglePreview() elseif cmd == "render" then doRender()
-    elseif cmd == "next" then previewStep(1) elseif cmd == "prev" then previewStep(-1) end
+    elseif cmd == "next" then previewStep(1) elseif cmd == "prev" then previewStep(-1)
+    elseif cmd == "vari_next" then stepVari(1) elseif cmd == "vari_prev" then stepVari(-1) end
   end
   watchBrowser()
   watchSlot()

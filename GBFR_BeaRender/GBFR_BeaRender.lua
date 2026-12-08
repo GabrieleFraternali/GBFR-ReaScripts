@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.9
+-- @version 1.1.10
 -- @changelog
+--   1.1.10 Two new scripts for global shortcuts: Listen Next Variation and Listen Previous Variation
 --   1.1.9 Cancel during a folder mix now says Render cancelled instead of an error
 --   1.1.8 Cancel in REAPER's render window now stops the whole job and leaves the project as it was
 --   1.1.7 History now has two lists, Variations and Chains: play each version of the last render, click it to load its plugins, right-click to save it
@@ -35,6 +36,8 @@
 --   [main] GBFR_BeaRender - Render.lua
 --   [main] GBFR_BeaRender - Next Clip.lua
 --   [main] GBFR_BeaRender - Previous Clip.lua
+--   [main] GBFR_BeaRender - Listen Next Variation.lua
+--   [main] GBFR_BeaRender - Listen Previous Variation.lua
 --   [nomain] BeaRender/*.lua
 --   [nomain] BeaRender/img/*.png
 --   [nomain] BeaRender/fonts/*
@@ -56,7 +59,8 @@
 --   - Clip by clip / Folder, Normal / Reverse + tail, Handles, Tail.
 --   - Dock / Undock from the header. Widen the window to scale the interface.
 --   - Custom logo: a square PNG named "GBFR_BeaRender_logo.png" next to this script.
---   Helper scripts for global shortcuts: Preview, Render, Next Clip, Previous Clip.
+--   Helper scripts for global shortcuts: Preview, Render, Next Clip, Previous Clip,
+--   Listen Next Variation, Listen Previous Variation.
 --   Files: this script + the folder "BeaRender" (modules) next to it.
 
 ---------------------------------------------------------------------------

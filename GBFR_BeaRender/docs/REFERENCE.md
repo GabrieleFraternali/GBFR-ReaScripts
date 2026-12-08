@@ -4,7 +4,7 @@ This is the long version. For a quick visual introduction see the [README](../RE
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and Variations are built in.
 
-Version 1.1.9 · by GBFR
+Version 1.1.10 · by GBFR
 
 <p align="center"><img src="../images/screenshot.png" alt="GBFR BeaRender" width="360"></p>
 
@@ -22,7 +22,7 @@ Version 1.1.9 · by GBFR
 2. *Extensions > ReaPack > Import repositories...* and paste:
    `https://github.com/GabrieleFraternali/GBFR-ReaScripts/raw/main/index.xml`
 3. *Extensions > ReaPack > Browse packages*, search **GBFR_BeaRender**, right-click it > *Install*, then *Apply*.
-4. Open the Action list, find **GBFR_BeaRender** and run it. The four helper scripts (Preview, Render, Next Clip, Previous Clip) are installed too, for global shortcuts.
+4. Open the Action list, find **GBFR_BeaRender** and run it. The six helper scripts (Preview, Render, Next Clip, Previous Clip, Listen Next Variation, Listen Previous Variation) are installed too, for global shortcuts.
 
 To update later: *Extensions > ReaPack > Synchronize packages*.
 
@@ -30,7 +30,7 @@ To update later: *Extensions > ReaPack > Synchronize packages*.
 
 1. Install **ReaImGui** as above.
 2. Download this repository (green **Code** button > *Download ZIP*) and unzip it.
-3. Copy these into the **same folder** (any folder, for example REAPER's `Scripts`): `GBFR_BeaRender.lua`, the folder `BeaRender` (do not rename or split it), and the four helper scripts.
+3. Copy these into the **same folder** (any folder, for example REAPER's `Scripts`): `GBFR_BeaRender.lua`, the folder `BeaRender` (do not rename or split it), and the six helper scripts.
 4. In REAPER: *Actions > Show action list > New action > Load ReaScript...* and pick `GBFR_BeaRender.lua`. Do the same for the helper scripts if you want global shortcuts.
 
 The first launch creates a track called **BEARENDER** at the top of the project. The plugins of the chain live there. When the window closes they go offline (zero CPU).
@@ -91,7 +91,7 @@ Shortcuts work while the BeaRender window has focus. On macOS read **Cmd** for C
 | Ctrl+Shift+Z or Ctrl+Y | Redo |
 | Esc | Close the window |
 
-**Global shortcuts (any window).** Assign your own keys to the four helper scripts in REAPER's action list: `GBFR_BeaRender - Preview`, `GBFR_BeaRender - Render`, `GBFR_BeaRender - Next Clip`, `GBFR_BeaRender - Previous Clip`. The window tooltips then show your keys.
+**Global shortcuts (any window).** Assign your own keys to the six helper scripts in REAPER's action list: `GBFR_BeaRender - Preview`, `GBFR_BeaRender - Render`, `GBFR_BeaRender - Next Clip`, `GBFR_BeaRender - Previous Clip`, `GBFR_BeaRender - Listen Next Variation`, `GBFR_BeaRender - Listen Previous Variation`. The window tooltips show your Preview and Render keys. The two Listen scripts play the next or previous version of your last render with Variations, going round from the last to the first and skipping the ones you deleted.
 
 ### Current FX list
 

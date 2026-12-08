@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.9 · by GBFR
+Version 1.1.10 · by GBFR
 
 ---
 
@@ -148,6 +148,8 @@ Open **History**: it starts on **Variations**, with one row for each version of 
 
 The list is temporary: the next render with Variations replaces it, and closing BeaRender empties it. Save what you like.
 
+**From the keyboard:** give a shortcut to `GBFR_BeaRender - Listen Next Variation` and `GBFR_BeaRender - Listen Previous Variation` in REAPER's action list, and you can go through the versions without opening History. They only play: nothing is rendered.
+
 ---
 
 ## The window, part by part
@@ -281,7 +283,7 @@ Saved chains appear in **FX Chains**. The five round **slots** keep your favouri
 </tr>
 </table>
 
-Bear icons for the main window and the four helper actions. Right-click a toolbar, choose *Customize toolbar*, add the script and pick its icon.
+Bear icons for the main window and for the Preview, Render and clip actions. Right-click a toolbar, choose *Customize toolbar*, add the script and pick its icon.
 
 ### Settings
 

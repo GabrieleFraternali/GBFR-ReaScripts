@@ -631,7 +631,7 @@ function variClear()
     os.remove(e.path)
     os.remove(VARI_DIR .. SEP .. e.file .. ".gbfras")
   end
-  VARI.list, VARI.seen = {}, nil
+  VARI.list, VARI.seen, VARI.cur = {}, nil, nil
 end
 
 function variStore(states, placed, made, times)
@@ -728,9 +728,28 @@ function playVari(e)
   r.GetSetRepeat(0)
   r.SetEditCurPos(p.from, true, false)
   r.UpdateArrange()
+  for i, x in ipairs(VARI.list) do
+    if x == e then VARI.cur = i end           -- Listen Next / Previous go on from here
+  end
   VPLAY = p
   r.OnPlayButton()
   status = "Playing " .. e.name
+end
+
+-- Listen Next / Previous Variation (helper scripts): dir is 1 or -1, round and round
+function stepVari(dir)
+  local n = #VARI.list
+  if n == 0 then status = "No variations to listen to: render with Variations first" return end
+  local i = VARI.cur or ((dir > 0) and 0 or n + 1)
+  for _ = 1, n do
+    i = (i - 1 + dir) % n + 1
+    if #variItems(VARI.list[i]) > 0 then        -- skip the ones you deleted
+      stopVariPlay()                            -- so a single variation starts again instead of just stopping
+      playVari(VARI.list[i])
+      return
+    end
+  end
+  status = "The items of these variations are no longer in the project"
 end
 
 -- every frame: stop at the end of the variation, or tidy up if you stopped it yourself
