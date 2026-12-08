@@ -191,6 +191,9 @@ function loop()
       ImGui.DrawList_AddRect(ImGui.GetForegroundDrawList(ctx), wx + t3 / 2, wy + t3 / 2, wx + ww - t3 / 2, wy + wh - t3 / 2,
                              C.ink, px(34), ImGui.DrawFlags_None, t3)
     end
+    if ImGui.IsWindowHovered(ctx, ImGui.HoveredFlags_ChildWindows) and ImGui.IsMouseClicked(ctx, 0) then
+      ensureHolderOnline()
+    end
     drawWindow()
     drawDragGhost()
     drawSparks()

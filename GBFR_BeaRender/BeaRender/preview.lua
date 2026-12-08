@@ -8,12 +8,12 @@ status = ""
 -- Preview with Repeat: the chain is copied after itself (Repeat - 1 times) on the BEARENDER track, so
 -- REAPER's own audio engine plays the render-of-the-render live. Copies are tagged, hidden from the
 -- list, kept in step with the real plugins, and deleted when the preview stops.
-PV_TAG = "__BR_PREVIEW__"
+PV_TAG = "BR_PREVIEW"
 function removePreviewCopies(h)
   if not h or not r.ValidatePtr(h, "MediaTrack*") then return end
   for i = r.TrackFX_GetCount(h) - 1, 0, -1 do
     local ok, nm = r.TrackFX_GetNamedConfigParm(h, i, "renamed_name")
-    if ok == true and nm == PV_TAG then r.TrackFX_Delete(h, i) end
+    if ok == true and (nm == PV_TAG or nm == "__BR_PREVIEW__") then r.TrackFX_Delete(h, i) end
   end
 end
 
@@ -101,12 +101,156 @@ function recoverPreviewItems()
   if moved > 0 then status = "Put " .. moved .. " item(s) back after an interrupted Preview" end
 end
 
+-- Preview and REAPER's undo history: everything the Preview changes goes into one entry, and when it
+-- stops that entry is undone, so the history is as if you never previewed. What you changed on the
+-- plugins meanwhile is saved first and recorded again, so Ctrl+Z can still take it back.
+PV_UNDO = "BR Preview"
+
+local function realFxCount(h)
+  local n = 0
+  for i = 0, r.TrackFX_GetCount(h) - 1 do
+    local ok, nm = r.TrackFX_GetNamedConfigParm(h, i, "renamed_name")
+    if not (ok == true and (nm == PV_TAG or nm == "__BR_PREVIEW__")) then n = n + 1 end
+  end
+  return n
+end
+
+-- history entries that may be rolled back: the Preview itself and plugin tweaks made while it played.
+-- Anything else (an edit of yours) is never undone
+local function pvMayUndo(d)
+  if d == PV_UNDO then return true end
+  local l = d:lower()
+  for _, w in ipairs({ "dry/wet", "randomize", "bypass", "enable" }) do
+    if l:find("gbfr bearender: " .. w, 1, true) == 1 then return true end
+  end
+  if not l:find("fx", 1, true) then return false end
+  if l:find("add", 1, true) and not l:find("adjust", 1, true) then return false end
+  if l:find("remove", 1, true) or l:find("delete", 1, true) or l:find("move", 1, true) then return false end
+  return (l:find("adjust", 1, true) or l:find("param", 1, true) or l:find("edit", 1, true)
+          or l:find("bypass", 1, true) or l:find("preset", 1, true) or l:find("config", 1, true)) ~= nil
+end
+
+local function saveFx(h, n)
+  local t = {}
+  for i = 0, n - 1 do
+    local e = { en = r.TrackFX_GetEnabled(h, i), prm = {} }
+    for _, key in ipairs({ "vst_chunk", "clap_chunk" }) do      -- full plugin state, where REAPER gives it
+      local ok, c = r.TrackFX_GetNamedConfigParm(h, i, key)
+      if ok == true and c ~= "" then e.key, e.chunk = key, c break end
+    end
+    for p = 0, r.TrackFX_GetNumParams(h, i) - 1 do e.prm[p] = r.TrackFX_GetParamNormalized(h, i, p) end
+    t[i] = e
+  end
+  return t
+end
+
+-- is any plugin different from the saved state?
+local function fxDiffers(h, t, n)
+  for i = 0, math.min(n, r.TrackFX_GetCount(h)) - 1 do
+    local e = t[i]
+    if r.TrackFX_GetEnabled(h, i) ~= e.en then return true end
+    if e.key then
+      local ok, c = r.TrackFX_GetNamedConfigParm(h, i, e.key)
+      if ok == true and c ~= e.chunk then return true end
+    end
+    for p = 0, r.TrackFX_GetNumParams(h, i) - 1 do
+      local v = e.prm[p]
+      if v and math.abs(r.TrackFX_GetParamNormalized(h, i, p) - v) > 1e-6 then return true end
+    end
+  end
+  return false
+end
+
+local function loadFx(h, t, n)
+  for i = 0, math.min(n, r.TrackFX_GetCount(h)) - 1 do
+    local e = t[i]
+    if e.key then
+      local ok, c = r.TrackFX_GetNamedConfigParm(h, i, e.key)
+      if ok == true and c ~= e.chunk then r.TrackFX_SetNamedConfigParm(h, i, e.key, e.chunk) end
+    end
+    for p = 0, r.TrackFX_GetNumParams(h, i) - 1 do
+      local v = e.prm[p]
+      if v and math.abs(r.TrackFX_GetParamNormalized(h, i, p) - v) > 1e-6 then r.TrackFX_SetParamNormalized(h, i, p, v) end
+    end
+    if r.TrackFX_GetEnabled(h, i) ~= e.en then r.TrackFX_SetEnabled(h, i, e.en) end
+  end
+end
+
+local function saveSelection()
+  local t = { items = {}, tracks = {} }
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local it = r.GetMediaItem(0, i)
+    if r.IsMediaItemSelected(it) then
+      local _, g = r.GetSetMediaItemInfo_String(it, "GUID", "", false)
+      t.items[g] = true
+    end
+  end
+  for i = 0, r.CountTracks(0) - 1 do
+    local tr = r.GetTrack(0, i)
+    if r.IsTrackSelected(tr) then t.tracks[r.GetTrackGUID(tr)] = true end
+  end
+  return t
+end
+
+local function loadSelection(t)
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local it = r.GetMediaItem(0, i)
+    local _, g = r.GetSetMediaItemInfo_String(it, "GUID", "", false)
+    r.SetMediaItemSelected(it, t.items[g] == true)
+  end
+  for i = 0, r.CountTracks(0) - 1 do
+    local tr = r.GetTrack(0, i)
+    r.SetTrackSelected(tr, t.tracks[r.GetTrackGUID(tr)] == true)
+  end
+end
+
+-- true = the Preview was rolled back through the history
+local function undoPreview()
+  local h = pv.holder
+  if not r.ValidatePtr(h, "MediaTrack*") then return false end
+  local n = pv.nfx
+  if realFxCount(h) ~= n then return false end       -- plugins added or removed: keep the history
+  local top = r.Undo_CanUndo2(0)
+  if not top or not pvMayUndo(top) then return false end
+  local sel = saveSelection()
+  local steps = {}                                  -- plugin state after each entry, newest first
+  local done, found = 0, false
+  while done < 300 do
+    local d = r.Undo_CanUndo2(0)
+    if not d or not pvMayUndo(d) then break end
+    local th = findHolder()
+    if th then steps[#steps + 1] = { name = d, fx = saveFx(th, n) } end
+    r.Undo_DoUndo2(0)
+    done = done + 1
+    if d == PV_UNDO then found = true break end
+  end
+  if not found then
+    for _ = 1, done do r.Undo_DoRedo2(0) end        -- not ours to undo after all: everything back
+    return false
+  end
+  h = findHolder()                                  -- undo rebuilds tracks and items
+  -- replay your plugin changes, oldest first: one history entry each, with its own name
+  for k = #steps, 1, -1 do
+    local st = steps[k]
+    if h and fxDiffers(h, st.fx, n) then
+      local name = (st.name == PV_UNDO or st.name:find(PV_TAG, 1, true)) and "BR Preview: plugin changes" or st.name
+      r.Undo_BeginBlock()
+      loadFx(h, st.fx, n)
+      r.Undo_EndBlock(name, -1)
+    end
+  end
+  loadSelection(sel)
+  return true
+end
+
 function stopPreview()
   if not pv then return end
   r.OnStopButton()
   r.PreventUIRefresh(1)
-  if pv.copies then removePreviewCopies(pv.holder) end
+  local undone = undoPreview()
   r.SetProjExtState(0, SECTION, "pv_state", "")
+  if not undone then
+  if pv.copies then removePreviewCopies(pv.holder) end
   for _, e in ipairs(pv.items) do
     if not e.stay and r.ValidatePtr(e.item, "MediaItem*") and r.ValidatePtr(e.track, "MediaTrack*") then
       r.MoveMediaItemToTrack(e.item, e.track)
@@ -126,6 +270,7 @@ function stopPreview()
     r.SetMediaTrackInfo_Value(h, "I_SOLO", pv.solo)
     r.SetMediaTrackInfo_Value(h, "B_MAINSEND", pv.send)
   end
+  end -- not undone
   r.GetSet_LoopTimeRange(true, true, pv.ls, pv.le, false)
   r.GetSet_LoopTimeRange(true, false, pv.ts, pv.te, false)
   r.GetSetRepeat(pv.rep)
@@ -142,6 +287,7 @@ function startPreview()
   if cfg.mode == 2 then status = "Preview is off in Reverse + tail mode" return end
   local h = findHolder()
   if not h or r.TrackFX_GetCount(h) == 0 then status = "No plugin loaded" return end
+  ensureHolderOnline()
   -- Folder: the folder item has no audio. The folder track plays as it is (children, their plugins, the folder's own)
   -- and a temporary send brings it to the plugin track, so the chain works on the real mix.
   local kids, folders = selectedWork()
@@ -161,6 +307,9 @@ function startPreview()
     send = r.GetMediaTrackInfo_Value(h, "B_MAINSEND"),
   }
   local s, e = math.huge, -math.huge
+  removePreviewCopies(h)                        -- leftovers of a crashed preview
+  pv.nfx = realFxCount(h)
+  r.Undo_BeginBlock()
   r.PreventUIRefresh(1)
   for i = 1, n do
     local it = work[i]
@@ -200,7 +349,6 @@ function startPreview()
   times = math.min(times, PV_MAX)                -- every copy is one more instance of every plugin
   pv.times = 1
   if times > 1 and cfg.mode == 1 then
-    removePreviewCopies(h)                      -- leftovers of a crashed preview
     local n = r.TrackFX_GetCount(h)
     for rep = 1, times - 1 do
       for i = 0, n - 1 do
@@ -236,6 +384,7 @@ function startPreview()
   r.GetSetRepeat(1)
   r.SetEditCurPos(pv.spans[1].s, false, false)
   r.PreventUIRefresh(-1)
+  r.Undo_EndBlock(PV_UNDO, -1)
   r.TrackList_AdjustWindows(false)
   r.OnPlayButton()
   if pv.copies then

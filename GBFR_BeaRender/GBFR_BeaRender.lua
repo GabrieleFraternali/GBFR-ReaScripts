@@ -1,7 +1,8 @@
 -- @description GBFR BeaRender (offline FX render to new takes for REAPER)
 -- @author GBFR
--- @version 1.0.17
+-- @version 1.0.18
 -- @changelog
+--   1.0.18 Preview no longer stays in the undo history (Ctrl+Z skips it, plugin changes made while previewing can still be undone); preview copies are named BR_PREVIEW; plugins left offline by Ctrl+Z come back online when you use the window
 --   1.0.17 Back to the look of 1.0.15 (title and spacing of 1.0.16 undone)
 --   1.0.15 Preview with Process > Folder: the folder track plays as it is (its plugins too) through a temporary send
 --   1.0.14 Preview works with Process > Folder

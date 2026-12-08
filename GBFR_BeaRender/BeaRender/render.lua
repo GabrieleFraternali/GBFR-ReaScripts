@@ -569,6 +569,7 @@ end
 
 function doRender()
   stopPreview()
+  ensureHolderOnline()
   local holder = findHolder()
   if not holder or r.TrackFX_GetCount(holder) == 0 then
     status = "No plugin: click '+ Add plugin'" return

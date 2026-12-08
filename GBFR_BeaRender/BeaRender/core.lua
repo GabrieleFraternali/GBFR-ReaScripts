@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.0.17"
+VERSION = "1.0.18"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 
@@ -143,6 +143,16 @@ function setHolderOnline(online)
   local h = findHolder()
   if not h then return end
   for i = 0, r.TrackFX_GetCount(h) - 1 do r.TrackFX_SetOffline(h, i, not online) end
+end
+
+-- Ctrl+Z can bring back the moment the plugins went offline (window closed): put them online again
+-- as soon as the script is used. Not at once, or every undo would be countered immediately
+function ensureHolderOnline()
+  local h = findHolder()
+  if not h or not r.TrackFX_GetOffline then return end
+  for i = 0, r.TrackFX_GetCount(h) - 1 do
+    if r.TrackFX_GetOffline(h, i) then r.TrackFX_SetOffline(h, i, false) end
+  end
 end
 
 function shortName(full)
