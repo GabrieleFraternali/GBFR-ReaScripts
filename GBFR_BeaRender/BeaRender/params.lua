@@ -161,12 +161,28 @@ end
 
 -- some plugins ignore parameter changes made in the same moment as a render: set everything back
 -- again for a few more frames, so the chain always ends up exactly as you left it
+-- these later passes only touch what is still off: writing a value again would add an entry to the undo
+-- history after the render, and one Ctrl+Z would no longer undo the render
+local function restoreOff(hld, snap)
+  for i = 0, r.TrackFX_GetCount(hld) - 1 do
+    local t = snap[i]
+    if t then
+      for p = 0, r.TrackFX_GetNumParams(hld, i) - 1 do
+        local v = t[p]
+        if v and math.abs(r.TrackFX_GetParamNormalized(hld, i, p) - v) > 0.002 then
+          r.TrackFX_SetParamNormalized(hld, i, p, v)
+        end
+      end
+    end
+  end
+end
+
 function scheduleRestore(hld, snap)
   local n = 0
   local function step()
     n = n + 1
     if not r.ValidatePtr(hld, "MediaTrack*") then return end
-    restoreChain(hld, snap)
+    restoreOff(hld, snap)
     if n < 4 then r.defer(step) end
   end
   r.defer(step)

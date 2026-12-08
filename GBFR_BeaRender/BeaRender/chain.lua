@@ -247,7 +247,7 @@ function chainText(holder)
   return table.concat(out, "\n") .. "\n"
 end
 
-SETTINGS_KEYS = { "handle", "tail", "mode", "proc", "use", "times", "vary", "norm", "nameMode", "chMode" }
+SETTINGS_KEYS = { "handle", "tail", "mode", "proc", "use", "times", "variN", "vary", "norm", "nameMode", "chMode" }
 
 -- the per-plugin Chaos switches, one digit per plugin (1 = takes part, 0 = left alone); "" when all are on
 local function chaosDigits(h)

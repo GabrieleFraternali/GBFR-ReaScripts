@@ -373,6 +373,7 @@ function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, no
   if not typing then
     local lightT = THEMES[cfg.theme] and THEMES[cfg.theme].light
     local txtC, txtInk = lightT and C.ink or C.white, (not lightT) and "mid" or false      -- Light: dark text on a pale field, no outline
+    if U.dimId == id then txtC = lightT and 0x6F7573FF or 0xA9AFAEFF end                -- a bar that has no effect right now
     local str = valueText and valueText(nv) or (isInt and string.format(fmt, math.floor(nv)) or string.format(fmt, nv))
     str = str:upper()
     ImGui.PushFont(ctx, U.F.s14)                       -- the UI font (follows the Font setting), a size bigger than before
@@ -395,7 +396,138 @@ function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, no
 end
 
 -- big pill (Preview / Render): returns pressed and the top of the body (it rises on hover)
-function pill(label, w, h, accent, style, suffix)
+-- the Repeat symbol: an open circle with an arrow head, "round again". map(x, y) moves every point
+-- (used to follow a button that lifts and tilts)
+function drawRepeatIcon(dl, cx, cy, rad, col, map, thick, mirrored)
+  local function M(qx, qy) if map then return map(qx, qy) end return qx, qy end
+  local t = thick or math.max(1.6, rad * 0.36)
+  local a0, a1 = math.rad(-15), math.rad(275)
+  for i = 0, 40 do
+    local a = a0 + (a1 - a0) * i / 40
+    ImGui.DrawList_PathLineTo(dl, M(cx + rad * math.cos(a), cy + rad * math.sin(a)))
+  end
+  ImGui.DrawList_PathStroke(dl, col, ImGui.DrawFlags_None, t)
+  local sx, sy = M(cx + rad * math.cos(a0), cy + rad * math.sin(a0))   -- round start of the line
+  ImGui.DrawList_AddCircleFilled(dl, sx, sy, t / 2, col, 12)
+  local ex, ey = cx + rad * math.cos(a1), cy + rad * math.sin(a1)
+  local tx, ty = -math.sin(a1), math.cos(a1)                 -- direction of travel at the end of the arc
+  local nx, ny = math.cos(a1), math.sin(a1)
+  local k = rad * 0.8
+  local x1, y1 = M(ex + tx * k, ey + ty * k)
+  local x2, y2 = M(ex - nx * k * 0.75, ey - ny * k * 0.75)
+  local x3, y3 = M(ex + nx * k * 0.75, ey + ny * k * 0.75)
+  if mirrored then x2, y2, x3, y3 = x3, y3, x2, y2 end        -- keep the winding, for smooth edges
+  ImGui.DrawList_AddTriangleFilled(dl, x1, y1, x2, y2, x3, y3, col)
+end
+
+-- a symbol written on a slider, with the same dark outline as its lettering (none on the Light theme).
+-- draw(dx, dy, col) draws the symbol shifted by dx, dy
+local function sliderSymbol(draw, col)
+  if not (THEMES[cfg.theme] and THEMES[cfg.theme].light) then
+    local d = math.max(2, snap(math.max(1.6, px(1.9))))
+    for dx = -d, d do
+      for dy = -d, d do
+        if dx * dx + dy * dy <= d * d + 1 then draw(dx, dy, C.ink) end
+      end
+    end
+  end
+  draw(0, 0, col)
+end
+
+-- second line of the Render button: what you get, in words (nil = just RENDER)
+function renderSummary()
+  local times = math.max(1, math.floor(cfg.times))
+  local vari = (cfg.proc ~= 3) and math.max(0, math.floor(cfg.variN)) or 0
+  if times <= 1 and vari == 0 then return nil end
+  local files = math.max(1, selInfo().n) * math.max(1, vari)
+  local t = files .. ((files == 1) and " item" or " items")
+  if times > 1 then return t, "X" .. times end   -- plain letters: spaced text cannot draw others
+  return t
+end
+
+-- right of the word RENDER: two tags like the VST3 one, one above the other: "(symbol) x4" over "3 items"
+local TAG_GAP = 14                                           -- between the word and the tags (logical px)
+-- width of "(symbol) X 5": symbol, space, "X", a hair of space, number
+local function againParts(again)
+  local rad = px(4.4)
+  local x_, num = again:sub(1, 1), again:sub(2)
+  local iw, sp1, sp2 = rad * 2 + math.max(2.2, px(2.4)), px(3), px(3)    -- the same space on both sides of the X
+  local xw, nw = ImGui.CalcTextSize(ctx, x_), ImGui.CalcTextSize(ctx, num)
+  return rad, x_, num, iw, sp1, sp2, xw, nw, iw + sp1 + xw + sp2 + nw
+end
+local function tagsWidth(str, again)
+  ImGui.PushFont(ctx, U.F.s15)
+  local w = str and (ImGui.CalcTextSize(ctx, str) + px(20)) or 0
+  if again then w = math.max(w, select(9, againParts(again)) + px(22)) end
+  ImGui.PopFont(ctx)
+  return snap(math.max(w, px(66)))
+end
+
+-- a capsule drawn as a polygon, so it can lift and tilt with the button
+local function capsule(dl, map, x, y, w, h, col)
+  local rad = h / 2
+  for side = 0, 1 do
+    local ccx = (side == 0) and (x + w - rad) or (x + rad)
+    for i = 0, 12 do
+      local a = math.rad(-90 + side * 180 + 180 * i / 12)    -- clockwise on screen: smooth edges
+      ImGui.DrawList_PathLineTo(dl, map(ccx + rad * math.cos(a), y + rad + rad * math.sin(a)))
+    end
+  end
+  ImGui.DrawList_PathFillConvex(dl, col)
+end
+
+-- T, ox, oy: the movement of the button and its centre (nil = it does not move)
+local function drawTags(dl, tx, y, h, tw, str, again, T, ox, oy)
+  local function map(qx, qy)
+    if not T then return qx, qy end
+    local ang, sc = T.ang or 0, T.sc or 1
+    local dx, dy = (qx - ox) * sc, (qy - oy) * sc
+    local ca, sa = math.cos(ang), math.sin(ang)
+    return ox + (T.tx or 0) + dx * ca - dy * sa, oy + (T.ty or 0) + dx * sa + dy * ca
+  end
+  ImGui.PushFont(ctx, U.F.s15)
+  local th, gap, line = snap(px(22)), snap(px(2)), math.max(2, snap(px(2)))
+  tx = snap(tx)
+  local ty = snap(y + (h - ((again and str) and (th * 2 + gap) or th)) / 2)
+  local function tag(yy)
+    capsule(dl, map, tx, yy, tw, th, C.ink)
+    capsule(dl, map, tx + line, yy + line, tw - line * 2, th - line * 2, C.paper)
+  end
+  local function text(left, mid, str_)                        -- on whole pixels, so the letters stay sharp
+    local nx, ny = map(left, mid)
+    local _, lh = ImGui.CalcTextSize(ctx, str_)
+    ImGui.DrawList_AddText(dl, math.floor(nx + 0.5), textTop(math.floor(ny + 0.5), lh), C.ink, str_)
+  end
+  if again then
+    tag(ty)
+    local rad, x_, num, iw, sp1, sp2, xw, _, total = againParts(again)
+    local sx, mid = tx + (tw - total) / 2, ty + th / 2
+    -- the arrow head sticks out above the circle: the circle sits a touch lower, so the symbol is centred
+    drawRepeatIcon(dl, sx + iw / 2, mid + rad * 0.16, rad, C.ink, map, math.max(2.2, px(2.4)))
+    text(sx + iw + sp1, mid, x_)
+    text(sx + iw + sp1 + xw + sp2, mid, num)
+    ty = ty + th + gap
+  end
+  if str then
+    tag(ty)
+    text(tx + (tw - ImGui.CalcTextSize(ctx, str)) / 2, ty + th / 2, str)
+  end
+  ImGui.PopFont(ctx)
+end
+
+-- a button word and its tags, both turning around the centre of the button
+local function wordAndTags(dl, lbl, inkW, x, y, w, h, T, str, again)
+  local k = px(1)
+  local ls = SPRITES[lbl]
+  local tw, gap = tagsWidth(str, again), px(TAG_GAP)
+  local shift = (gap + tw) / 2
+  local ox, oy = x + w / 2, y + h / 2
+  sprDraw(dl, lbl, x - shift + (w - ls.ew * k) / 2, y + (h - ls.eh * k) / 2, 0,
+          { tx = T.tx, ty = T.ty, ang = T.ang, sc = T.sc, cx = ox, cy = oy })
+  drawTags(dl, x + (w - inkW - gap - tw) / 2 + inkW + gap, y, h, tw, str, again, T, ox, oy)
+end
+
+function pill(label, w, h, accent, style, suffix, sub, again)
   local x, y = ImGui.GetCursorScreenPos(ctx)
   x, y, w, h = snap(x), snap(y), snap(w), snap(h)
   ImGui.SetCursorScreenPos(ctx, x, y)
@@ -408,7 +540,11 @@ function pill(label, w, h, accent, style, suffix)
     local T = sprMove("pill" .. base, over, held, { ty = -3, ang = accent and 1 or -1 }, { ty = 5, ang = 0 })
     sprDraw(dl, nm, x, y, w, T)
     local lbl = accent and "lbl_rend" or ((label == "Preview") and "lbl_prev" or nil)
-    if lbl and SPRITES[lbl] then
+    if lbl and SPRITES[lbl] and sub then
+      wordAndTags(dl, lbl, 120.5 * px(1), x, y, w, h, T, sub, again)    -- word on the left, tags on its right
+    elseif lbl and SPRITES[lbl] and suffix and not accent then
+      wordAndTags(dl, lbl, 88 * px(1), x, y, w, h, T, nil, suffix)
+    elseif lbl and SPRITES[lbl] then
       local gl = nil
       if suffix then
         -- "X3" / "x3" written with the glyphs of the very same font (exported from the Lab, 0..9 and X)
@@ -472,8 +608,7 @@ function pill(label, w, h, accent, style, suffix)
   local st = (style == "off") and 0 or (held and 2 or (over and 1 or 0))
   local by = gummy(dl, x, y, w, h, snap(h / 2), fill, st, { hi = (accent or style == "warn") and true or false })
   if not accent and label ~= "" then
-    if suffix then label = label .. " " .. suffix end
-    -- letter-spaced label, centred on the whole word
+    -- letter-spaced label, centred on the whole word (with the Repeat tag beside it)
     ImGui.PushFont(ctx, U.F.s20)
     local sp = px(2.4)
     local tw, th = 0, 0
@@ -485,12 +620,15 @@ function pill(label, w, h, accent, style, suffix)
       th = select(2, ImGui.CalcTextSize(ctx, ch))
     end
     tw = tw - sp
-    local tx, ty = snap(x + (w - tw) / 2), textTop(by + h / 2, th)
+    local tagW = suffix and tagsWidth(nil, suffix) or 0
+    local tx, ty = snap(x + (w - tw - (suffix and (px(TAG_GAP) + tagW) or 0)) / 2), textTop(by + h / 2, th)
+    local tagX = tx + tw + px(TAG_GAP)
     for _, e in ipairs(ws) do
       ImGui.DrawList_AddText(dl, tx, ty, fg, e[1])
       tx = tx + e[2] + sp
     end
     ImGui.PopFont(ctx)
+    if suffix then drawTags(dl, tagX, by, h, tagW, nil, suffix) end
   end
   return pressed, by
 end
@@ -579,6 +717,55 @@ function drawSettings()
   local CH = ImGui.GetFrameHeight(ctx)
   local changed = false
 
+  settingsCaption("RENDER")
+  local nt = switch("##usenew", "Use the new take",
+    "After a render the new take is the active one. Turn off to keep the original active, with the render " ..
+    "kept for comparison. Applies to Result > Current item.", cfg.use == 1)
+  if (nt and 1 or 0) ~= cfg.use then cfg.use = nt and 1 or 0; changed = true end
+  local sm = switch("##snapmk", "Snap to markers",
+    "Result > Item right and At cursor: every new item goes on the next free project marker. " ..
+    "With no marker left they follow each other. Regions are ignored.", cfg.snapMk == 1)
+  if (sm and 1 or 0) ~= cfg.snapMk then cfg.snapMk = sm and 1 or 0; changed = true end
+  settingsRow("Gap")
+  ImGui.SetNextItemWidth(ctx, fieldW)
+  do
+    local gaps = { 0, 0.1, 0.25, 0.5, 1, 2 }
+    local opts, cur = {}, 4
+    for k, g in ipairs(gaps) do
+      opts[k] = { (g == 0) and "No gap" or (tostring(g) .. " s"),
+                  "Space between the new items of a row (Item right, At cursor) when they are not placed on a marker." }
+      if math.abs(cfg.resGap - g) < 0.001 then cur = k end
+    end
+    local k = dropdown("##resgap", opts, cur)
+    if gaps[k] ~= cfg.resGap and k ~= cur then cfg.resGap = gaps[k]; changed = true end
+  end
+  local ml = switch("##matchlvl", "Keep the level",
+    "With Repeat, every pass is normalized to the target chosen in the Normalize menu; with Normalize Off, " ..
+    "every pass is brought back to the level of the first pass (take volume). " ..
+    "The sound does not get quieter or louder at each repeat. Turn off to let the level move freely.", cfg.matchLvl == 1)
+  if (ml and 1 or 0) ~= cfg.matchLvl then cfg.matchLvl = ml and 1 or 0; changed = true end
+
+  local v = switch("##clean", "Keep the original take clean",
+    "After a render no plugins are left on the source take, so the original stays exactly as it was. " ..
+    "Turn off to keep a bypassed copy of the chain on it, as a reference.", cfg.cleanSrc == 1)
+  if (v and 1 or 0) ~= cfg.cleanSrc then cfg.cleanSrc = v and 1 or 0; changed = true end
+  local kc = switch("##keepcut", "Keep the whole file",
+    "The item keeps your cut, but the whole audio file goes through the chain and stays inside the new take: " ..
+    "drag the edge of the item to see the rest, processed. Fades stay as item fades (not printed into the audio). " ..
+    "Clip by clip, Normal mode only. Turn off to render only the clip, handles and tail.", cfg.keepCut == 1)
+  if (kc and 1 or 0) ~= cfg.keepCut then cfg.keepCut = kc and 1 or 0; changed = true end
+
+  settingsCaption("PREVIEW")
+  local pr = switch("##pvrow", "Several clips: one after the other",
+    "With more than one clip selected, the Preview plays them in a row, skipping the silence between them, " ..
+    "then starts again. Turn off to loop one clip at a time. Left / Right arrow = other clip.", cfg.pvRow == 1)
+  if (pr and 1 or 0) ~= cfg.pvRow then cfg.pvRow = pr and 1 or 0; changed = true end
+
+  settingsCaption("HELP")
+  local tp = switch("##tips", "Show tooltips",
+    "The small help boxes that appear when the mouse rests on a button or field. Turn off once you know the window.", cfg.tips ~= 0)
+  if (tp and 1 or 0) ~= cfg.tips then cfg.tips = tp and 1 or 0; changed = true end
+
   settingsCaption("APPEARANCE")
   -- theme
   settingsRow("Theme")
@@ -633,33 +820,6 @@ function drawSettings()
     U.fontDirty = true
     changed = true
   end
-
-  settingsCaption("RENDER")
-  local v = switch("##clean", "Keep the original take clean",
-    "After a render no plugins are left on the source take, so the original stays exactly as it was. " ..
-    "Turn off to keep a bypassed copy of the chain on it, as a reference.", cfg.cleanSrc == 1)
-  if (v and 1 or 0) ~= cfg.cleanSrc then cfg.cleanSrc = v and 1 or 0; changed = true end
-  local kc = switch("##keepcut", "Keep the whole file",
-    "The item keeps your cut, but the whole audio file goes through the chain and stays inside the new take: " ..
-    "drag the edge of the item to see the rest, processed. Fades stay as item fades (not printed into the audio). " ..
-    "Clip by clip, Normal mode only. Turn off to render only the clip, handles and tail.", cfg.keepCut == 1)
-  if (kc and 1 or 0) ~= cfg.keepCut then cfg.keepCut = kc and 1 or 0; changed = true end
-  local ml = switch("##matchlvl", "Keep the level",
-    "With Repeat, every pass is normalized to the target chosen in the Normalize menu; with Normalize Off, " ..
-    "every pass is brought back to the level of the first pass (take volume). " ..
-    "The sound does not get quieter or louder at each repeat. Turn off to let the level move freely.", cfg.matchLvl == 1)
-  if (ml and 1 or 0) ~= cfg.matchLvl then cfg.matchLvl = ml and 1 or 0; changed = true end
-
-  settingsCaption("PREVIEW")
-  local pr = switch("##pvrow", "Several clips: one after the other",
-    "With more than one clip selected, the Preview plays them in a row, skipping the silence between them, " ..
-    "then starts again. Turn off to loop one clip at a time. Left / Right arrow = other clip.", cfg.pvRow == 1)
-  if (pr and 1 or 0) ~= cfg.pvRow then cfg.pvRow = pr and 1 or 0; changed = true end
-
-  settingsCaption("HELP")
-  local tp = switch("##tips", "Show tooltips",
-    "The small help boxes that appear when the mouse rests on a button or field. Turn off once you know the window.", cfg.tips ~= 0)
-  if (tp and 1 or 0) ~= cfg.tips then cfg.tips = tp and 1 or 0; changed = true end
 
   settingsCaption("RESET")
   local confirm = U.resetT and (r.time_precise() - U.resetT < 4)
@@ -837,25 +997,70 @@ function drawBody()
     return wheelNudge(v, 0, 20, 0.1, 0.01)
   end, 0)
   at(0, 1)
+  local timesBefore = cfg.times
   cfg.times = labelled("Repeat", "repeat_", function(l)
+    local rx0, ry0 = ImGui.GetCursorScreenPos(ctx)
     local v = fillSlider("##repeat", cfg.times, 1, 20, "x%d", true, l)
+    ImGui.PushFont(ctx, U.F.s14)
+    local lw = spacedWidth(l:upper(), px(1.1))
+    ImGui.PopFont(ctx)
+    local idl, rad = ImGui.GetWindowDrawList(ctx), px(5.5)
+    local icx = math.floor(rx0 + snap(px(16)) + lw + px(18) + 0.5)
+    -- the arrow head sticks out above the circle: the circle goes a little lower, so the whole symbol is centred
+    local icy = snap(ry0) + snap(px(36)) / 2 + rad * 0.3
+    sliderSymbol(function(dx, dy, col) drawRepeatIcon(idl, icx + dx, icy + dy, rad, col) end,
+                 (THEMES[cfg.theme] and THEMES[cfg.theme].light) and C.ink or C.white)
     return math.floor(wheelNudge(v, 1, 20, 1, 1))
   end, 1)
+  if cfg.times ~= timesBefore then
+    local n = math.floor(cfg.times)
+    status = (n <= 1) and "Repeat off: FX run once" or ("Repeat x" .. n .. ": FX run " .. n .. " times in a row")
+  end
   at(1, 1)
   cfg.vary = labelled("Chaos", "vary", function(l)
     local fx0, fy0 = ImGui.GetCursorScreenPos(ctx)
-    local v = fillSlider("##vary", cfg.vary, 0, 100, "%d %%", true, l, function(n) return (n == 0) and "OFF" or string.format("%d %%", n) end, function(n) return heatColor(n / 100) end)
+    -- Chaos does nothing with a single pass and no Variations: black and white (it still sets the dice amount)
+    local dim = not chaosHasEffect()
+    U.dimId = dim and "##vary" or nil
+    -- Variations on but Chaos at zero: the Render would not start, so this bar asks to be raised
+    local ask = cfg.proc ~= 3 and math.floor(cfg.variN) > 0 and cfg.vary <= 0
+    local sw = snap(ImGui.CalcItemWidth(ctx))
+    local v = fillSlider("##vary", cfg.vary, 0, 100, "%d %%", true, l,
+      function(n) if n == 0 then return ask and "Raise me!" or "OFF" end return string.format("%d %%", n) end,
+      function(n) if dim then return 0x6B7270FF end return heatColor(n / 100) end)
+    U.dimId = nil
+    if ask then                                              -- orange outline that breathes
+      local x1, y1, sh_ = snap(fx0), snap(fy0), snap(px(36))
+      local alpha = math.floor(150 + 105 * math.sin(r.time_precise() * 5))
+      ImGui.DrawList_AddRect(ImGui.GetWindowDrawList(ctx), x1, y1, x1 + sw, y1 + sh_,
+                             (C.warnH & 0xFFFFFF00) | alpha, snap(sh_ / 2), ImGui.DrawFlags_None, math.max(2, px(3)))
+      -- a bouncing arrow under the bar, pointing up at it; on top of everything, the tiles come later
+      if not ImGui.IsPopupOpen(ctx, "", ImGui.PopupFlags_AnyPopup) then
+        local fg = ImGui.GetForegroundDrawList(ctx)
+        local ax = x1 + sw * 0.6
+        local tip = y1 + sh_ - px(4) + math.abs(math.sin(r.time_precise() * 4)) * px(6)
+        local hw, hh, tw_, tl = px(10), px(11), px(4), px(10)     -- head and tail of the arrow
+        local o = px(2.5)                                          -- dark outline
+        ImGui.DrawList_AddTriangleFilled(fg, ax, tip - o, ax + hw + o, tip + hh + o * 0.5, ax - hw - o, tip + hh + o * 0.5, C.ink)
+        ImGui.DrawList_AddRectFilled(fg, ax - tw_ - o, tip + hh, ax + tw_ + o, tip + hh + tl + o, C.ink, px(3))
+        ImGui.DrawList_AddTriangleFilled(fg, ax, tip + px(1), ax + hw, tip + hh, ax - hw, tip + hh, C.warnH)
+        ImGui.DrawList_AddRectFilled(fg, ax - tw_, tip + hh - px(1), ax + tw_, tip + hh + tl, C.warnH, px(2))
+      end
+    end
     -- same symbol as the per-plugin Chaos switch in the list, right after the label
     ImGui.PushFont(ctx, U.F.s14)                         -- the same font and spacing as the slider label
     local lw = spacedWidth(l:upper(), px(1.1))
     ImGui.PopFont(ctx)
-    drawVaryIcon(ImGui.GetWindowDrawList(ctx), math.floor(fx0 + snap(px(16)) + lw + px(14) + 0.5), snap(fy0) + snap(fh / 2), (THEMES[cfg.theme] and THEMES[cfg.theme].light) and C.ink or C.white)
+    local vdl = ImGui.GetWindowDrawList(ctx)
+    local vx, vy = math.floor(fx0 + snap(px(16)) + lw + px(14) + 0.5), snap(fy0) + snap(fh) / 2
+    sliderSymbol(function(dx, dy, col) drawVaryIcon(vdl, vx + dx, vy + dy, col) end,
+                 dim and 0xA9AFAEFF or ((THEMES[cfg.theme] and THEMES[cfg.theme].light) and C.ink or C.white))
     return math.floor(wheelNudge(v, 0, 100, 5, 1))
   end, 0)
   ImGui.SetCursorPos(ctx, pad, y0 + 2 * stepY - px(6))
   ImGui.Dummy(ctx, 0, 0)
 
-  -- six dropdown tiles, three per row: Process | Mode | Playlist, Name | Normalize | Result
+  -- six dropdown tiles, three per row: Process | Mode | Variations, Name | Normalize | Result
   local gapT = snap(px(12))
   local third = math.floor((cw - gapT * 2) / 3)
   U.colW = third
@@ -879,13 +1084,14 @@ function drawBody()
     }, cfg.mode, l)
   end, 1)
   at3(2, 0)
-  cfg.use = labelled("Playlist", "use", function(l)
-    local v = dropdown("##use", {
-      { "Use new take", "The rendered take becomes the active take.", "New" },
-      { "Keep source", "The original take stays active; the new one is kept for comparison.", "Source" },
-    }, (cfg.use == 1) and 1 or 2, l)
-    return (v == 1) and 1 or 0
-  end, 1)
+  do                                              -- Variations: a counter, 0 = Off
+    local off = (cfg.proc == 3)                   -- not available with Process > Folder
+    local v = counterTile("##vari", off and 0 or math.floor(cfg.variN), "Variations", "vari", 99, not off)
+    if not off and v ~= cfg.variN then
+      cfg.variN = v
+      status = (v == 0) and "Variations off" or ("Variations: " .. v .. ((cfg.vary <= 0) and "  ·  raise Chaos" or ""))
+    end
+  end
   at3(0, 1)
   cfg.nameMode = labelled("Name", "naming", function(l)
     return dropdown("##naming", NAME_OPTS, math.min(cfg.nameMode, #NAME_OPTS), l)
@@ -956,37 +1162,39 @@ function drawBody()
   local rdW = cw - gapA - pvW
   local ph = snap(px(58))
   local rep = math.floor(cfg.times)
-  local pvOff = (not playing) and (cfg.vary > 0 or cfg.mode == 2)
+  local pvOff = (not playing) and (chaosOn() or cfg.mode == 2)
   local pvLabel = playing and "Stop" or "Preview"
-  local pvSuffix = (not playing and rep > 1 and cfg.mode == 1) and ("x" .. math.min(rep, PV_MAX)) or nil
+  local pvSuffix = (not playing and rep > 1 and cfg.mode == 1) and ("X" .. math.min(rep, PV_MAX)) or nil
   local pbx, pby = ImGui.GetCursorScreenPos(ctx)
   if pill(pvLabel, pvW, ph, false, playing and "warn" or (pvOff and "off" or nil), pvSuffix) then togglePreview() end
-  tipFor(pvOff and (cfg.vary > 0 and "previewoff" or "previewoffrev") or "preview")
+  tipFor(pvOff and (chaosOn() and "previewoff" or "previewoffrev") or "preview")
   ImGui.SameLine(ctx, 0, gapA)
   local rx = ImGui.GetCursorScreenPos(ctx)
   local rbx, rby = ImGui.GetCursorScreenPos(ctx)
   U.rbRect = { x = rbx, y = rby, w = rdW, h = ph }
-  local clicked, ry = pill("##render", rdW, ph, true, nil, (math.floor(cfg.times) > 1) and ("X" .. math.floor(cfg.times)) or nil)
+  local sub, again = renderSummary()
+  local clicked, ry = pill("##render", rdW, ph, true, nil, nil, sub, again)
   if clicked then doRender() end
   tipFor("render")
   do
     local dl = ImGui.GetWindowDrawList(ctx)
-    local times = math.floor(cfg.times)
     local bh = ph
     ImGui.PushFont(ctx, U.F.s26)
     local spR = px(3.6)
     local tw, th = spacedWidth("RENDER", spR), select(2, ImGui.CalcTextSize(ctx, "RENDER"))
     ImGui.PopFont(ctx)
-    -- with repetitions the label reads "RENDER X3", plain text in the same style, like "Preview x3"
-    local label = (times > 1) and ("RENDER X" .. times) or "RENDER"
+    local label = "RENDER"
     ImGui.PushFont(ctx, U.F.s26)
     local lw_ = spacedWidth(label, spR)
     ImGui.PopFont(ctx)
-    local tx = math.floor(rx + (rdW - lw_) / 2 + 0.5)
+    local tagW = sub and tagsWidth(sub, again) or 0
+    local shift = sub and (px(TAG_GAP) + tagW) / 2 or 0
+    local tx = math.floor(rx + (rdW - lw_) / 2 - shift + 0.5)
     if not (sprOn() and SPRITES["lbl_rend"] and SPRITES["rend"]) then
       ImGui.PushFont(ctx, U.F.s26)
       spacedText(dl, tx, textTop(ry + bh / 2, th), C.white, label, spR, "heavy")
       ImGui.PopFont(ctx)
+      if sub then drawTags(dl, tx + lw_ + px(TAG_GAP), ry, bh, tagW, sub, again) end
     end
     guideBox(dl, rx, ry, rdW, bh)
     guideCaps(dl, tx, textTop(ry + bh / 2, th), lw_, th)
@@ -1005,7 +1213,7 @@ function drawBody()
     local info = status
     local col = C.ok
     -- messages that say a render could not start are written in red
-    local ERR = { "^Reverse needs", "^Reverse only works", "^No plugin", "^No items selected", "^REAPER's stem", "^The folder mix", "FX chain is off", "is offline", "^Render stopped", "^Could not" }
+    local ERR = { "^Reverse needs", "^Reverse only works", "^Variations need", "^Variations: Chaos is", "^No plugin", "^No items selected", "^REAPER's stem", "^The folder mix", "FX chain is off", "is offline", "^Render stopped", "^Could not" }
     for _, pat in ipairs(ERR) do if info:find(pat) then col = 0xE5483DFF break end end
     if info == "" then
       col = C.text

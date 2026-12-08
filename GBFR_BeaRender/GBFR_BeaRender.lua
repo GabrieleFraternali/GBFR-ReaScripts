@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.0.18
+-- @version 1.1.0
 -- @changelog
+--   1.1.0 New: Variations (several different renders from the original, each with its own Chaos; takes the place of the Playlist menu, now Settings > Use the new take); Result > At edit cursor; new items in a row keep a gap and snap to project markers; Reset button for the render controls; Render and Preview show Repeat and the item count; settings reordered. Fixed: one Ctrl+Z undoes a render with Chaos; Preview with Process > Folder works with only the folder item selected
 --   1.0.18 Preview no longer stays in the undo history (Ctrl+Z skips it, plugin changes made while previewing can still be undone); preview copies are named BR_PREVIEW; plugins left offline by Ctrl+Z come back online when you use the window
 --   1.0.17 Back to the look of 1.0.15 (title and spacing of 1.0.16 undone)
 --   1.0.15 Preview with Process > Folder: the folder track plays as it is (its plugins too) through a temporary send
@@ -42,7 +43,8 @@
 --     it becomes a template (T) that also restores handles, tail, mode and options.
 --   - PREVIEW (Ctrl+Space): selected items through the chain, looped and soloed.
 --   - RENDER (Enter): one new take per item. Repeat renders N times keeping first and last take.
---   - Clip by clip / Selection, Normal / Reverse + tail, Handles, Tail, Use in Playlist.
+--     Variations makes N different renders from the original, each with its own Chaos.
+--   - Clip by clip / Folder, Normal / Reverse + tail, Handles, Tail.
 --   - Dock / Undock from the header. Widen the window to scale the interface.
 --   - Custom logo: a square PNG named "GBFR_BeaRender_logo.png" next to this script.
 --   Helper scripts for global shortcuts: Preview, Render, Next Clip, Previous Clip.

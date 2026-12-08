@@ -4,8 +4,8 @@
   <category name="Rendering">
     <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR_BeaRender">
       <metadata><description><![CDATA[Offline FX rendering for REAPER: select items, build a plugin chain, press RENDER and every item gets a new take with the chain printed into it. Requires ReaImGui.]]></description></metadata>
-      <version name="1.0.18" author="GBFR" time="2026-12-08T18:12:13Z">
-        <changelog><![CDATA[1.0.18 Preview no longer stays in the undo history (Ctrl+Z skips it, plugin changes made while previewing can still be undone); preview copies are named BR_PREVIEW; plugins left offline by Ctrl+Z come back online when you use the window]]></changelog>
+      <version name="1.1.0" author="GBFR" time="2026-12-08T19:19:23Z">
+        <changelog><![CDATA[1.1.0 New: Variations (several different renders from the original, each with its own Chaos; takes the place of the Playlist menu, now Settings > Use the new take); Result > At edit cursor; new items in a row keep a gap and snap to project markers; Reset button for the render controls; Render and Preview show Repeat and the item count; settings reordered. Fixed: one Ctrl+Z undoes a render with Chaos; Preview with Process > Folder works with only the folder item selected]]></changelog>
         <source main="main" file="GBFR_BeaRender.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender.lua</source>
         <source main="main" file="GBFR_BeaRender - Preview.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Preview.lua</source>
         <source main="main" file="GBFR_BeaRender - Render.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Render.lua</source>

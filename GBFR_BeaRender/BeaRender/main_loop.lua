@@ -162,7 +162,7 @@ function loop()
     pv.frames = pv.frames + 1
     if pv.frames > 10 and r.GetPlayState() & 1 == 0 then stopPreview() end
   end
-  if pv and (cfg.vary > 0 or cfg.mode == 2) then stopPreview() end
+  if pv and (chaosOn() or cfg.mode == 2) then stopPreview() end
   syncPreview()
   previewTick()
   -- status messages fade back to the hints after a few seconds

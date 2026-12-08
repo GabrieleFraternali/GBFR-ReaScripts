@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.0.18"
+VERSION = "1.1.0"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 
@@ -47,6 +47,9 @@ cfg = {
   zoom     = getNum("zoom", 0),     -- 0 auto (from width and height), 1..5 = 100/125/150/200/250 %
   sepH     = getNum("sepH", 16),    -- separator height (logical px)
   times  = getNum("times", 1),  -- how many times to repeat the render
+  resGap = getNum("resGap", 0.5), -- space between results placed in a row (Item right, At edit cursor), seconds
+  snapMk = getNum("snapMk", 1),   -- 1 = results in a row go on the project markers
+  variN  = getNum("variN", 0),  -- Variations: how many different renders from the original (0 = off)
   vary   = getNum("vary", 0),   -- variation amount 0..100 %: with Repeat > 1, N variations from the source
   norm   = getNum("norm", 1),   -- normalize the new take (index in NORM_OPTS)
   nameMode = getNum("nameMode", 1), -- take name pattern (index in NAME_OPTS)
@@ -63,8 +66,18 @@ cfg = {
 
 -- factory values (Settings > Reset all settings)
 CFG_DEFAULT = { handle = 1.0, tail = 0.0, mode = 1, proc = 1, use = 1, cleanSrc = 1, matchLvl = 1, keepCut = 0, theme = 1, accent = 0x13BD99,
-  zoom = 0, sepH = 16, times = 1, vary = 0, norm = 1, nameMode = 1, fadeIn = -1, fadeOut = -1, out = 1, chMode = 1, pvRow = 1, tips = 1, pics = 1,
+  zoom = 0, sepH = 16, times = 1, variN = 0, resGap = 0.5, snapMk = 1, vary = 0, norm = 1, nameMode = 1, fadeIn = -1, fadeOut = -1, out = 1, chMode = 1, pvRow = 1, tips = 1, pics = 1,
   fontName = "default" }
+
+-- can Chaos change a render? It needs a second pass (Repeat) or Variations (not available with Folder).
+-- The amount does not matter here: this also says when the Chaos bar is black and white
+function chaosHasEffect()
+  return math.floor(cfg.times) > 1 or (cfg.proc ~= 3 and math.floor(cfg.variN) > 0)
+end
+-- Chaos is really going to move the plugins: the Preview cannot play that
+function chaosOn()
+  return cfg.vary > 0 and chaosHasEffect()
+end
 
 function saveCfg()
   for k, v in pairs(cfg) do r.SetExtState(SECTION, k, tostring(v), true) end

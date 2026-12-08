@@ -302,6 +302,42 @@ end
 
 HEADER_H = 88
 CHIP_K = 1.2
+-- the render controls under the plugin list back to their start values. Plugins, chains and the gear
+-- settings are not touched
+local RENDER_CONTROLS = { "handle", "tail", "times", "vary", "variN", "proc", "mode", "nameMode", "norm", "out", "chMode" }
+function resetRenderControls()
+  stopPreview()
+  for _, k in ipairs(RENDER_CONTROLS) do cfg[k] = CFG_DEFAULT[k] end
+  saveCfg()
+  status = "Render controls reset  ·  plugins unchanged"
+end
+
+-- header button "Reset", same look as Dock. First click: orange "Sure?", a second one within 3 s resets.
+-- right = where the button ends
+function resetButton(id, right, y, h)
+  local armed = U.rsT ~= nil and r.time_precise() - U.rsT < 3
+  local label = armed and "Sure?" or "Reset"
+  local w = snap(ImGui.CalcTextSize(ctx, "Reset") + px(sprOn() and 30 or 32))   -- same width for both words
+  local x = right - w
+  ImGui.SetCursorScreenPos(ctx, x, y)
+  local hit
+  if sprOn() and not armed then
+    hit = sprButton(id, x, y, w, { base = "dock", text = label, font = U.F.s12, col = C.paperT })
+  else
+    hit = textButton(id, label, w, h, armed and "warn" or nil)
+  end
+  tipFor("resetctl")
+  if hit then
+    if armed then
+      resetRenderControls()
+      U.rsT = nil
+    else
+      U.rsT = r.time_precise()
+      status = "Click again to reset the render controls"
+    end
+  end
+end
+
 function drawHeader(W)
   local x0 = ImGui.GetCursorScreenPos(ctx)
   local wx, wy = ImGui.GetWindowPos(ctx)
@@ -433,7 +469,7 @@ function drawHeader(W)
     U.S, U.F = S0, F0
   end
 
-  -- right: gear, Dock, close
+  -- right: reset, gear, Dock, close
   ImGui.PushFont(ctx, U.F.s12)
   local docked = ImGui.IsWindowDocked(ctx)
   if docked then
@@ -449,6 +485,7 @@ function drawHeader(W)
   local closeX = rightEdge - cwid
   local dockX = closeX - px(6) - dw
   local gearX = dockX - px(6) - bs
+  resetButton("##resetctl", gearX - px(6), byy, bs)
   ImGui.SetCursorScreenPos(ctx, gearX, byy)
   if gearButton("##gear", bs, U.page == "settings") then
     if U.page == "settings" then U.page = nil else U.page = "settings" end

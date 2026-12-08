@@ -854,6 +854,87 @@ function tipFor(id)
   ImGui.PopStyleVar(ctx, 3)
 end
 
+-- counter tile: same look as a drop-down tile, with - and + in place of the list. 0 = Off.
+-- Shift+click moves by 5, right-click goes back to Off
+function counterTile(id, value, label, tipId, maxv, enabled)
+  local x, y = ImGui.GetCursorScreenPos(ctx)
+  x, y = snap(x), snap(y)
+  local w = snap(U.colW)
+  local h = snap(px(48))
+  local dl = ImGui.GetWindowDrawList(ctx)
+  local res = value
+  local bw, bh = snap(px(24)), snap(px(24))
+  local bx2 = snap(x + w - px(8) - bw)
+  local bx1 = snap(bx2 - bw - px(4))
+  local byB = snap(y + (h - bh) / 2 - px(1))     -- room for the shadow under the button
+
+  local function zone(zid, zx, zy, zw, zh)
+    ImGui.SetCursorScreenPos(ctx, zx, zy)
+    local hit = ImGui.InvisibleButton(ctx, zid, zw, zh)
+    local over = ImGui.IsItemHovered(ctx)
+    if enabled and ImGui.IsItemClicked(ctx, ImGui.MouseButton_Right) then res = 0 end
+    tipFor(tipId)
+    return hit, over
+  end
+
+  -- tile and medal (the same ones the drop-down of this slot used)
+  local med = MEDAL["##use"]
+  if sprOn() and SPRITES["tile"] and SPRITES["medal3"] then
+    sprDraw(dl, "tile", x, y, w, { tx = 0, ty = 0, ang = 0, sc = 1 })
+    sprDraw(dl, "medal3", x + px(6), y + (h - px(30)) / 2, px(30), { tx = 0, ty = 0, ang = 0, sc = 1 })
+  else
+    gummy(dl, x, y, w, h, snap(px(24)), C.paper, 0)
+    if not sprSymbolAnyAccent(dl, "medal3", x + px(6), y + (h - px(30)) / 2, px(30)) then
+      medal(dl, x + px(8) + snap(px(16)), y + h / 2, snap(px(16)), med[1], C[med[2]])
+    end
+  end
+
+  zone(id .. "_body", x, y, math.max(1, bx1 - x), h)
+
+  local val = (value <= 0) and "Off" or tostring(value)
+  local lx = snap(x + px(46))
+  ImGui.PushFont(ctx, U.F.s10)
+  local _, lh = ImGui.CalcTextSize(ctx, "A")
+  ImGui.PopFont(ctx)
+  ImGui.PushFont(ctx, U.F.s15)
+  local _, vh = ImGui.CalcTextSize(ctx, val)
+  ImGui.PopFont(ctx)
+  local top = y + (h - (lh + px(1) + vh)) / 2
+  ImGui.DrawList_PushClipRect(dl, lx, y, bx1, y + h, true)
+  ImGui.PushFont(ctx, U.F.s10)
+  ImGui.DrawList_AddText(dl, lx, textTop(top + lh / 2, lh), C.paperT, label:upper())
+  ImGui.PopFont(ctx)
+  ImGui.PushFont(ctx, U.F.s15)
+  ImGui.DrawList_AddText(dl, lx, textTop(top + lh + px(1) + vh / 2, vh), C.paperT, val)
+  ImGui.PopFont(ctx)
+  ImGui.DrawList_PopClipRect(dl)
+
+  local function button(zid, bx, plus)
+    local usable = enabled and ((plus and value < maxv) or (not plus and value > 0))
+    local hit, over = zone(zid, bx, byB, bw, bh)
+    -- a round button like the others of the window: ink outline, hard shadow, lifts on hover, sinks on click
+    local held = ImGui.IsItemActive(ctx)
+    local fill = usable and (over and C.light or C.line) or C.paperH
+    local st = usable and (held and 2 or (over and 1 or 0)) or 0
+    local by = gummy(dl, bx, byB, bw, bh, snap(bh / 2), fill, st,
+                     { hi = usable, sh = snap(px(2)), line = math.max(2, snap(px(2))) })
+    -- the symbol follows the face of the button, so it stays in its middle; bars of equal thickness
+    local col = usable and C.inkT or ((C.paperT & 0xFFFFFF00) | 0x50)
+    local cx, cy = bx + bw / 2, by + bh / 2
+    local k, t = px(5), px(1.25)
+    ImGui.DrawList_AddRectFilled(dl, cx - k, cy - t, cx + k, cy + t, col, t)
+    if plus then ImGui.DrawList_AddRectFilled(dl, cx - t, cy - k, cx + t, cy + k, col, t) end
+    if hit and usable then
+      local step = ((ImGui.GetKeyMods(ctx) & ImGui.Mod_Shift) ~= 0) and 5 or 1
+      res = math.max(0, math.min(maxv, value + (plus and step or -step)))
+    end
+  end
+  button(id .. "_minus", bx1, false)
+  button(id .. "_plus", bx2, true)
+  guideBox(dl, x, y, w, h)
+  return res
+end
+
 -- dropdown: flat field; the list opens beside the mouse (to its right), with a
 -- border and a description of the hovered option. Fixed size, so it never jumps.
 POP = {}

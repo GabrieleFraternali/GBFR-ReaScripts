@@ -283,7 +283,7 @@ function stopPreview()
 end
 
 function startPreview()
-  if cfg.vary > 0 then status = "Preview is off while Chaos is on" return end
+  if chaosOn() then status = "Preview is off while Chaos is on" return end
   if cfg.mode == 2 then status = "Preview is off in Reverse + tail mode" return end
   local h = findHolder()
   if not h or r.TrackFX_GetCount(h) == 0 then status = "No plugin loaded" return end
@@ -291,6 +291,12 @@ function startPreview()
   -- Folder: the folder item has no audio. The folder track plays as it is (children, their plugins, the folder's own)
   -- and a temporary send brings it to the plugin track, so the chain works on the real mix.
   local kids, folders = selectedWork()
+  if cfg.proc == 3 and #folders == 0 then
+    -- only the folder item is selected, not its children: it is still a folder (the render treats it so)
+    for _, it in ipairs(kids) do
+      if r.GetMediaTrackInfo_Value(r.GetMediaItem_Track(it), "I_FOLDERDEPTH") == 1 then folders[#folders + 1] = it end
+    end
+  end
   local fmode = (cfg.proc == 3 and #folders > 0)
   local work = fmode and folders or kids
   local n = #work

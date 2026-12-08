@@ -2,14 +2,15 @@
 
 **A free REAPER script that prints your plugins onto your audio, once or many times in a row.**
 
-Select a clip, add your plugins, press **Render**. If you've used AudioSuite in Pro Tools, you already know the idea. BeaRender adds two things of its own:
+Select a clip, add your plugins, press **Render**. If you've used AudioSuite in Pro Tools, you already know the idea. BeaRender adds three things of its own:
 
 - **Repeat** runs the render again on its own result, up to 20 times.
 - **Chaos** moves your plugin settings at random between one pass and the next.
+- **Variations** gives you several different versions of the same sound in one click.
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.0.18 · by GBFR
+Version 1.1.0 · by GBFR
 
 ---
 
@@ -42,6 +43,11 @@ To choose where the render goes, use the **Result** menu:
 | New item right | The original stays as it is, the render appears next to it |
 | New track | The render goes on a new track below |
 | New track + mute | Same, and the original is muted |
+| At edit cursor | The original stays as it is, the render starts at the edit cursor on the same track |
+
+With **New item right** and **At edit cursor**, new items keep a small gap between them. If your project has **markers**, each new item goes on the next free one. Both can be changed in Settings (*Snap to markers*, *Gap*). BeaRender spaces the items it creates; it does not move out of the way of items already on the track.
+
+*Tip: to move the edit cursor without losing your selection, click on the timeline ruler.*
 
 ---
 
@@ -65,7 +71,9 @@ You keep the original and the last pass. The passes in between are deleted.
 
 ## Chaos: random changes on each pass
 
-Chaos works together with Repeat, so set Repeat to x2 or more.
+Chaos works together with **Repeat** or **Variations**. With Repeat x1 and no Variations the slider turns grey, because it has nothing to change.
+
+With Repeat:
 
 1. **Pass 1** uses your settings exactly.
 2. **Every pass after that** moves the parameters at random, around your settings.
@@ -73,9 +81,9 @@ Chaos works together with Repeat, so set Repeat to x2 or more.
 
 The **Chaos** slider decides how far the parameters can move. Low values give small changes. High values can make the result sound completely different.
 
-Chaos picks new random values every time you press Render. To collect several variations of one sound, set **Result** to *New track*, select the original again and render once more.
+Chaos picks new random values every time you press Render.
 
-*Preview is off while Chaos is above 0, because every render comes out different.*
+*Preview is off while Chaos is really going to move something, because every render comes out different. With the slider grey, Preview works as usual.*
 
 ### The dice: randomize by hand
 
@@ -102,13 +110,37 @@ A **left click** on the zigzag symbol switches Chaos off for that plugin altoget
 
 ---
 
+## Variations: several versions in one click
+
+Press **+** on the **Variations** counter and raise **Chaos**.
+
+```
+original  →  variation 1
+original  →  variation 2
+original  →  variation 3
+```
+
+Every variation starts from the original and gets its own random settings. The **Result** menu decides where they go:
+
+| Result | Where the variations go |
+|---|---|
+| Current item | One take for each variation, inside the same item |
+| New item right / At edit cursor | One item for each variation, in a row |
+| New track / New track + mute | One new track for each variation |
+
+Repeat and Variations are different things. **Repeat** says how many times the FX run on the same sound; **Variations** says how many versions you get. Variations 3 with Repeat x2 gives you three versions, each rendered twice in a row.
+
+Variations need Chaos above 0, and are not available with Process > Folder.
+
+---
+
 ## The window, part by part
 
 ### Header
 
 <p align="center"><img src="images/part_header.png" alt="Header" width="480"></p>
 
-It shows how many items are selected, so you know what the next render will process. On the right: the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
+It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched), the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
 
 ### Tabs, slots and History
 
@@ -152,22 +184,20 @@ The dashed **+** row adds a plugin.
 | Handles | Renders some extra audio before and after the item, so you can still stretch its edges later |
 | Tail | Leaves room for reverb and delay tails. **Auto** keeps going until the sound fades below -60 dB |
 | Repeat | How many times the render runs on its own result (x1 to x20) |
-| Chaos | How far the parameters can move after the first pass |
+| Chaos | How far the parameters can move. Grey when it has no effect (Repeat x1 and no Variations) |
 
 Drag to change a value, Ctrl+click to type it, right-click to reset it.
 
-### The six menus
+### The menus and the Variations counter
 
-<p align="center"><img src="images/part_tiles.png" alt="Process, Mode, Playlist, Name, Normalize and Result" width="480"></p>
-
-| Menu | Choices |
+| Control | Choices |
 |---|---|
 | Process | Clip by clip, or a whole folder mixed down |
 | Mode | Normal, or Reverse + tail, where the tail comes *before* the sound (needs a manual Tail) |
-| Playlist | Use the new take, or keep the source active |
+| Variations | Off, or how many different versions to render (Shift+click moves by 5, right-click turns it off) |
 | Name | How the new take is named |
 | Normalize | Off, peak (0, -1, -3 dB) or loudness (-16, -23 LUFS) |
-| Result | Current item, New item right, New track, New track + mute |
+| Result | Current item, New item right, New track, New track + mute, At edit cursor |
 
 ### Channels
 
@@ -179,7 +209,7 @@ Drag to change a value, Ctrl+click to type it, right-click to reset it.
 
 <p align="center"><img src="images/part_render.png" alt="Preview and Render" width="480"></p>
 
-**Preview** (Ctrl+Space) loops the selected items through your chain. **Render** (Enter) prints it. If you assign your own shortcuts to the helper scripts, the window shows those instead.
+**Preview** (Ctrl+Space) loops the selected items through your chain. **Render** (Enter) prints it. The small tags on the buttons show the Repeat value and how many items will be processed. If you assign your own shortcuts to the helper scripts, the window shows those instead.
 
 ---
 
@@ -235,7 +265,7 @@ Bear icons for the main window and the four helper actions. Right-click a toolba
 
 <p align="center"><img src="images/settings.png" alt="Settings" width="300"></p>
 
-Themes, accent colour, zoom, font and a few render options.
+Render options first (use the new take, snap to markers, gap, keep the level and more), then Preview, tooltips, and the look: theme, accent colour, zoom and font.
 
 ---
 

@@ -428,9 +428,10 @@ end
 -- where the render goes (Output > Result)
 OUT_OPTS = {
   { "Current item",      "The render becomes a new take of the item (the original take stays in it).", "Current" },
-  { "New item right",    "The original item is left as it was; the render goes on the same track, right after it.", "Item right" },
+  { "New item right",    "The original item is left as it was; the render goes on the same track, after it (on the next marker, if Snap to markers is on).", "Item right" },
   { "New track",         "The original item is left as it was; the render goes on a new track below it.", "New track" },
   { "New track + mute",  "Like New track, and the original item is muted so you hear only the render.", "Track+mute" },
+  { "At edit cursor",    "The original item is left as it was; the render goes on the same track, from the edit cursor (or the next marker, if Snap to markers is on).", "At cursor" },
 }
 -- the list the Result drop-down shows (a value saved by an older version that is no longer in the list goes back to the first)
 function outOpts()
@@ -440,46 +441,146 @@ end
 
 -- sends the render of an item somewhere else: the finished item is copied (chunk), only the rendered take is kept in
 -- the copy, and the original item goes back exactly as it was before the render
-function redirectOutput(items, orig, startTakes)
+-- the rendered take of an item as plain data, so it can be put anywhere later
+local REC_ITEM = { "D_FADEINLEN", "D_FADEOUTLEN", "D_VOL", "D_FADEINDIR", "D_FADEOUTDIR", "C_FADEINSHAPE", "C_FADEOUTSHAPE" }
+local REC_TAKE = { "D_STARTOFFS", "D_PLAYRATE", "D_VOL", "D_PAN", "D_PITCH", "B_PPITCH" }
+function takeRecord(it)
+  local tk = r.GetActiveTake(it)
+  local rec = { pos = ipos(it), len = ilen(it), item = {}, take = {} }
+  for _, k in ipairs(REC_ITEM) do rec.item[k] = r.GetMediaItemInfo_Value(it, k) end
+  for _, k in ipairs(REC_TAKE) do rec.take[k] = r.GetMediaItemTakeInfo_Value(tk, k) end
+  rec.file = r.GetMediaSourceFileName(r.GetMediaItemTake_Source(tk))
+  local _, nm = r.GetSetMediaItemTakeInfo_String(tk, "P_NAME", "", false)
+  rec.name = nm
+  return rec
+end
+
+local function addRecordTake(item, rec, name)
+  local nt = r.AddTakeToMediaItem(item)
+  r.SetMediaItemTake_Source(nt, r.PCM_Source_CreateFromFile(rec.file))
+  for _, k in ipairs(REC_TAKE) do r.SetMediaItemTakeInfo_Value(nt, k, rec.take[k]) end
+  r.GetSetMediaItemTakeInfo_String(nt, "P_NAME", name or rec.name, true)
+  return nt
+end
+
+-- a brand new item with one take only: the rendered one (same audio file, same offset)
+local function addRecordItem(track, pos, rec, name)
+  local n = r.AddMediaItemToTrack(track)
+  r.SetMediaItemInfo_Value(n, "D_POSITION", pos)
+  r.SetMediaItemInfo_Value(n, "D_LENGTH", rec.len)
+  for _, k in ipairs(REC_ITEM) do r.SetMediaItemInfo_Value(n, k, rec.item[k]) end
+  r.SetActiveTake(addRecordTake(n, rec, name))
+  return n
+end
+
+local function newResultTrack(src, below, suffix)
+  local idx = math.floor(r.GetMediaTrackInfo_Value(src, "IP_TRACKNUMBER")) + below   -- 1-based = index of the track below
+  r.InsertTrackAtIndex(idx, false)
+  local dest = r.GetTrack(0, idx)
+  local _, nm = r.GetSetMediaTrackInfo_String(src, "P_NAME", "", false)
+  r.GetSetMediaTrackInfo_String(dest, "P_NAME", "BR " .. (nm ~= "" and nm or "render") .. suffix, true)
+  r.SetMediaTrackInfo_Value(dest, "I_CUSTOMCOLOR", r.GetMediaTrackInfo_Value(src, "I_CUSTOMCOLOR"))
+  return dest
+end
+
+-- earliest first: rows made at the edit cursor keep the order of the originals
+local function byPosition(items, orig)
+  local t = {}
+  for _, it in ipairs(items) do if orig[it] then t[#t + 1] = it end end
+  table.sort(t, function(a, b) return orig[a].pos < orig[b].pos end)
+  return t
+end
+
+-- project markers (not regions), earliest first
+local function markerList()
+  local t, i = {}, 0
+  while true do
+    local ret, isRegion, pos = r.EnumProjectMarkers(i)
+    if not ret or ret == 0 then break end
+    if not isRegion then t[#t + 1] = pos end
+    i = i + 1
+  end
+  table.sort(t)
+  return t
+end
+
+-- where the results of a row start (Item right, At edit cursor). lens = their lengths, in order.
+-- With Snap to markers each one goes on the next marker that is free (never on top of the one before);
+-- with no marker left they follow each other, with the gap in between
+local function rowPositions(freeFrom, fallback, lens)
+  local gap = math.max(0, cfg.resGap)
+  local marks = (cfg.snapMk == 1) and markerList() or {}
+  local out = {}
+  for i, len in ipairs(lens) do
+    local pos
+    for _, m in ipairs(marks) do
+      if m >= freeFrom - 0.000001 then pos = m break end
+    end
+    pos = pos or fallback
+    out[i] = pos
+    freeFrom = pos + len
+    fallback = freeFrom + gap
+  end
+  return out
+end
+
+-- At edit cursor: one row per track, from the cursor; results with the same place in their row start together.
+-- lists[item] = records; returns at[item][n]
+local function cursorRows(order, lists, editPos)
+  local rows, tracks, lens = {}, {}, {}
+  for _, it in ipairs(order) do
+    if lists[it] and r.ValidatePtr(it, "MediaItem*") then
+      local tr = r.GetMediaItem_Track(it)
+      if not rows[tr] then rows[tr] = {}; tracks[#tracks + 1] = tr end
+      for v, rec in ipairs(lists[it]) do table.insert(rows[tr], { it = it, v = v, len = rec.len }) end
+    end
+  end
+  for _, tr in ipairs(tracks) do
+    for j, e in ipairs(rows[tr]) do lens[j] = math.max(lens[j] or 0, e.len) end
+  end
+  local pos = rowPositions(editPos, editPos, lens)
+  local at = {}
+  for _, tr in ipairs(tracks) do
+    for j, e in ipairs(rows[tr]) do
+      at[e.it] = at[e.it] or {}
+      at[e.it][e.v] = pos[j]
+    end
+  end
+  return at
+end
+
+function redirectOutput(items, orig, startTakes, editPos)
   local newItems, trackFor = {}, {}
   local mode = cfg.out
-  for _, it in ipairs(items) do
+  local order = byPosition(items, orig)
+  local atCursor
+  if mode == 5 then                                 -- all the lengths first: the rows are laid out together
+    local lists = {}
+    for _, it in ipairs(order) do
+      if r.ValidatePtr(it, "MediaItem*") then
+        local tk = r.GetActiveTake(it)
+        if tk and tk ~= startTakes[it] then lists[it] = { { len = ilen(it) } } end
+      end
+    end
+    atCursor = cursorRows(order, lists, editPos)
+  end
+  for _, it in ipairs(order) do
     local o = orig[it]
-    if o and r.ValidatePtr(it, "MediaItem*") then
+    if r.ValidatePtr(it, "MediaItem*") then
       local tk = r.GetActiveTake(it)
       if tk and tk ~= startTakes[it] then
+        local rec = takeRecord(it)
         local src = r.GetMediaItem_Track(it)
-        local dest = src
-        if mode ~= 2 then
+        local dest, pos = src, rec.pos
+        if mode == 2 then
+          pos = rowPositions(o.pos + o.len, o.pos + o.len + math.max(0, cfg.resGap), { rec.len })[1]
+        elseif mode == 5 then
+          pos = atCursor[it][1]
+        else
+          trackFor[src] = trackFor[src] or newResultTrack(src, 0, "")
           dest = trackFor[src]
-          if not dest then
-            local idx = math.floor(r.GetMediaTrackInfo_Value(src, "IP_TRACKNUMBER"))   -- 1-based = index of the track below
-            r.InsertTrackAtIndex(idx, false)
-            dest = r.GetTrack(0, idx)
-            local _, nm = r.GetSetMediaTrackInfo_String(src, "P_NAME", "", false)
-            r.GetSetMediaTrackInfo_String(dest, "P_NAME", "BR " .. (nm ~= "" and nm or "render"), true)
-            r.SetMediaTrackInfo_Value(dest, "I_CUSTOMCOLOR", r.GetMediaTrackInfo_Value(src, "I_CUSTOMCOLOR"))
-            trackFor[src] = dest
-          end
         end
-        -- a brand new item with one take only: the rendered one (same audio file, same offset)
-        local n = r.AddMediaItemToTrack(dest)
-        local pos = (mode == 2) and (o.pos + o.len) or ipos(it)
-        r.SetMediaItemInfo_Value(n, "D_POSITION", pos)
-        r.SetMediaItemInfo_Value(n, "D_LENGTH", ilen(it))
-        for _, k in ipairs({ "D_FADEINLEN", "D_FADEOUTLEN", "D_VOL", "D_FADEINDIR", "D_FADEOUTDIR",
-                             "C_FADEINSHAPE", "C_FADEOUTSHAPE" }) do
-          r.SetMediaItemInfo_Value(n, k, r.GetMediaItemInfo_Value(it, k))
-        end
-        local nt = r.AddTakeToMediaItem(n)
-        local fn = r.GetMediaSourceFileName(r.GetMediaItemTake_Source(tk))
-        r.SetMediaItemTake_Source(nt, r.PCM_Source_CreateFromFile(fn))
-        for _, k in ipairs({ "D_STARTOFFS", "D_PLAYRATE", "D_VOL", "D_PAN", "D_PITCH", "B_PPITCH" }) do
-          r.SetMediaItemTakeInfo_Value(nt, k, r.GetMediaItemTakeInfo_Value(tk, k))
-        end
-        local _, tnm = r.GetSetMediaItemTakeInfo_String(tk, "P_NAME", "", false)
-        r.GetSetMediaItemTakeInfo_String(nt, "P_NAME", tnm, true)
-        r.SetActiveTake(nt)
+        local n = addRecordItem(dest, pos, rec)
         -- the original item as it was
         r.SetItemStateChunk(it, o.chunk, false)
         if mode == 4 then r.SetMediaItemInfo_Value(it, "B_MUTE", 1) end
@@ -490,9 +591,70 @@ function redirectOutput(items, orig, startTakes)
   return newItems
 end
 
--- Folder mix: renders what a folder track plays (its children together) under a folder item into one audio item on a
--- new track after the folder, using REAPER's own "render selected area of tracks to stereo post-fader stem" action, so the
--- plugins then work on the sum of the children and not on each child alone. Returns the new items, or nil and a message.
+-- Variations: results[item] holds one record per variation; the original items are already as before
+function placeVariations(items, orig, results, editPos, tag)
+  local newItems, trackFor = {}, {}
+  local mode = cfg.out
+  local order = byPosition(items, orig)
+  local atCursor = (mode == 5) and cursorRows(order, results, editPos) or nil
+  for _, it in ipairs(order) do
+    local o, list = orig[it], results[it]
+    if list and r.ValidatePtr(it, "MediaItem*") then
+      local src = r.GetMediaItem_Track(it)
+      local was = r.GetActiveTake(it)
+      local _, srcName = r.GetSetMediaItemTakeInfo_String(was, "P_NAME", "", false)
+      local root = rootName(srcName)
+      local first = tonumber(nextNumber(it, root))
+      local function nameFor(v, rec)
+        if cfg.nameMode == 2 then return root .. "_" .. string.format("%02d", first + v - 1) end
+        if cfg.nameMode == 3 then return root .. " [" .. tag .. "] " .. string.format("%02d", first + v - 1) end
+        return rec.name .. "_" .. string.format("%02d", v)
+      end
+      if mode == 1 then
+        -- one take per variation on the item itself
+        local rec1, len = list[1], ilen(it)
+        for _, rec in ipairs(list) do len = math.max(len, rec.len) end
+        if math.abs(o.pos - rec1.pos) > 0.000001 then      -- Reverse + tail: the item starts earlier
+          takesShift(it, o.pos - rec1.pos)
+          r.SetMediaItemInfo_Value(it, "B_LOOPSRC", 0)
+          r.SetMediaItemInfo_Value(it, "D_POSITION", rec1.pos)
+        end
+        for _, k in ipairs(REC_ITEM) do r.SetMediaItemInfo_Value(it, k, rec1.item[k]) end
+        r.SetMediaItemInfo_Value(it, "D_LENGTH", len)
+        local firstTake
+        for v, rec in ipairs(list) do
+          local nt = addRecordTake(it, rec, nameFor(v, rec))
+          firstTake = firstTake or nt
+        end
+        r.SetActiveTake((cfg.use == 1) and firstTake or was)
+        newItems[#newItems + 1] = it
+      else
+        local right
+        if mode == 2 then
+          local lens = {}
+          for v, rec in ipairs(list) do lens[v] = rec.len end
+          right = rowPositions(o.pos + o.len, o.pos + o.len + math.max(0, cfg.resGap), lens)
+        end
+        for v, rec in ipairs(list) do
+          local dest, pos = src, rec.pos
+          if mode == 2 then
+            pos = right[v]
+          elseif mode == 5 then
+            pos = atCursor[it][v]
+          else
+            trackFor[src] = trackFor[src] or {}
+            trackFor[src][v] = trackFor[src][v] or newResultTrack(src, v - 1, " " .. v)
+            dest = trackFor[src][v]
+          end
+          newItems[#newItems + 1] = addRecordItem(dest, pos, rec, nameFor(v, rec))
+        end
+        if mode == 4 then r.SetMediaItemInfo_Value(it, "B_MUTE", 1) end
+      end
+    end
+  end
+  return newItems
+end
+
 local function findActionByName(part, avoid)
   local sec = r.SectionFromUniqueID(0)
   local i = 0
@@ -593,6 +755,16 @@ function doRender()
   if reverse and cfg.proc == 2 then
     status = "Reverse only works in Clip by clip or Folder" return
   end
+  -- Variations: N renders, each from the original, each with its own Chaos
+  local variOn = cfg.proc ~= 3 and math.floor(cfg.variN) > 0
+  local nVar = variOn and math.floor(cfg.variN) or 1
+  if variOn then
+    if cfg.vary <= 0 then status = "Variations need Chaos above 0, or they all sound the same" return end
+    local any = false
+    for i = 0, r.TrackFX_GetCount(holder) - 1 do if varyOn(holder, i) then any = true end end
+    if not any then status = "Variations: Chaos is switched off on every plugin" return end
+  end
+  local editPos = r.GetCursorPosition()
   -- folder mix: the folder item is replaced by the mix of its children, on a new track; the chain works on that
   local folderMix = (cfg.proc == 3)
   local OUTM = folderMix and 1 or cfg.out         -- where the render goes once the items are known
@@ -623,7 +795,7 @@ function doRender()
     end
   end
   local orig = {}                                  -- state of every item before the render (for the other outputs)
-  if OUTM > 1 then
+  if OUTM > 1 or variOn then
     for _, it in ipairs(items) do
       local _, ch = r.GetItemStateChunk(it, "", false)
       orig[it] = { chunk = ch, pos = ipos(it), len = ilen(it) }
@@ -653,7 +825,7 @@ function doRender()
   -- Pass 1 always uses your settings; with Chaos above 0 the following passes move the
   -- parameters around your settings, so each one goes through a slightly different chain.
   -- At the end every plugin is put back exactly as you set it.
-  local varying = (cfg.vary > 0 and times > 1)
+  local varying = (cfg.vary > 0 and (times > 1 or variOn))
   local snap = varying and snapshotChain(holder) or nil
   -- with Repeat every pass keeps the level of the first one: the peak of pass 1 is the reference,
   -- every following pass is brought back to it with the take volume
@@ -676,9 +848,9 @@ function doRender()
       end
     end
   end
-  local okPass, errPass = pcall(function()
+  local function runPasses()
     for pass = 1, times do
-      if snap and pass > 1 then
+      if snap and (pass > 1 or variOn) then
         restoreChain(holder, snap)
         for fx = 0, r.TrackFX_GetCount(holder) - 1 do
           if varyOn(holder, fx) then randomizeParams(holder, fx, cfg.vary / 100) end
@@ -704,28 +876,11 @@ function doRender()
         if not byMenu then matchLevels(pass) end
       end
     end
-  end)
-  -- the plugins always go back to your settings, even if a pass failed
-  local notBack = 0
-  if snap then
-    notBack = restoreChain(holder, snap)
-    scheduleRestore(holder, snap)
-  end
-  if not okPass then
-    -- a pass failed: clean up, keep what was done (Ctrl+Z undoes it), say what happened
-    r.DeleteTrack(tmp)
-    r.PreventUIRefresh(-1)
-    r.UpdateArrange()
-    r.Undo_EndBlock("GBFR BeaRender: render stopped", -1)
-    LAST_RENDER = nil
-    SLOT_HOLD = r.time_precise() + 3.0
-    SLOT_BASE = nil
-    status = "Render stopped: " .. (tostring(errPass):gsub("^.-:%d+:%s*", "")) .. (snap and "  ·  plugins are back to your settings" or "")
-    return
   end
 
   -- repeated render: keep only the source take and the last one, delete the rest
-  if times > 1 then
+  local function keepLast()
+    if times <= 1 then return end
     for _, it in ipairs(items) do
       if r.ValidatePtr(it, "MediaItem*") then
         local final = r.GetActiveTake(it)
@@ -751,26 +906,95 @@ function doRender()
     end
   end
 
-  normalizeActive()
   -- fades on the rendered items: off / automatic (short, against clicks) / manual
-  local function fadeLen(v, auto) if v < 0 then return nil end return (v == 0) and auto or v / 1000 end
-  local fi, fo = fadeLen(cfg.fadeIn, 0.003), fadeLen(cfg.fadeOut, 0.015)
-  for _, it in ipairs(items) do
-    if r.ValidatePtr(it, "MediaItem*") and (fi or fo) then
-      if cfg.keepCut == 1 and cfg.mode == 1 then
-        -- no printing: it would cut the take down to the item; the fades stay as item fades
-        local l = ilen(it)
-        if fi then r.SetMediaItemInfo_Value(it, "D_FADEINLEN", math.min(fi, l / 2)) end
-        if fo then r.SetMediaItemInfo_Value(it, "D_FADEOUTLEN", math.min(fo, l / 2)) end
-      else
-        bakeFades(it, tmp, fi, fo)
+  local function printFades()
+    local function fadeLen(v, auto) if v < 0 then return nil end return (v == 0) and auto or v / 1000 end
+    local fi, fo = fadeLen(cfg.fadeIn, 0.003), fadeLen(cfg.fadeOut, 0.015)
+    for _, it in ipairs(items) do
+      if r.ValidatePtr(it, "MediaItem*") and (fi or fo) then
+        if cfg.keepCut == 1 and cfg.mode == 1 then
+          -- no printing: it would cut the take down to the item; the fades stay as item fades
+          local l = ilen(it)
+          if fi then r.SetMediaItemInfo_Value(it, "D_FADEINLEN", math.min(fi, l / 2)) end
+          if fo then r.SetMediaItemInfo_Value(it, "D_FADEOUTLEN", math.min(fo, l / 2)) end
+        else
+          bakeFades(it, tmp, fi, fo)
+        end
       end
     end
   end
+
+  local function putBack()                          -- the items as they were before the render
+    for _, it in ipairs(items) do
+      if r.ValidatePtr(it, "MediaItem*") then r.SetItemStateChunk(it, orig[it].chunk, false) end
+    end
+  end
+
+  local results, made = {}, 0                       -- Variations: records per item, finished variations
+  local okPass, errPass = true, nil
+  for v = 1, nVar do
+    if v > 1 then                                   -- the items were put back: their takes are new objects
+      normDone, existing = {}, {}
+      for _, it in ipairs(items) do
+        startTakes[it] = r.GetActiveTake(it)
+        for t = 0, r.CountTakes(it) - 1 do existing[tostring(r.GetTake(it, t))] = true end
+      end
+    end
+    okPass, errPass = pcall(function()
+      runPasses()
+      if done == 0 then return end
+      keepLast()
+      normalizeActive()
+      printFades()
+    end)
+    if not okPass or done == 0 then break end
+    if variOn then
+      for _, it in ipairs(items) do
+        if r.ValidatePtr(it, "MediaItem*") then
+          local tk = r.GetActiveTake(it)
+          if tk and tk ~= startTakes[it] then
+            results[it] = results[it] or {}
+            table.insert(results[it], takeRecord(it))
+          end
+        end
+      end
+      putBack()
+    end
+    made = v
+  end
+  -- the plugins always go back to your settings, even if a pass failed
+  local notBack = 0
+  if snap then
+    notBack = restoreChain(holder, snap)
+    scheduleRestore(holder, snap)
+  end
+  if not okPass then
+    -- a pass failed: clean up, keep what was done (Ctrl+Z undoes it), say what happened
+    if variOn then
+      putBack()
+      placeVariations(items, orig, results, editPos, tag)
+    end
+    r.DeleteTrack(tmp)
+    r.PreventUIRefresh(-1)
+    r.UpdateArrange()
+    r.Undo_EndBlock("GBFR BeaRender: render stopped", -1)
+    LAST_RENDER = nil
+    SLOT_HOLD = r.time_precise() + 3.0
+    SLOT_BASE = nil
+    status = "Render stopped: " .. (tostring(errPass):gsub("^.-:%d+:%s*", "")) .. (snap and "  ·  plugins are back to your settings" or "")
+    return
+  end
+
   local newItems = nil
-  if OUTM > 1 then newItems = redirectOutput(items, orig, startTakes) end
+  if variOn then
+    newItems = placeVariations(items, orig, results, editPos, tag)
+    done = 0
+    for _, it in ipairs(items) do if results[it] then done = done + 1 end end
+  elseif OUTM > 1 then
+    newItems = redirectOutput(items, orig, startTakes, editPos)
+  end
   -- Use in Playlist OFF: the source take becomes active again
-  if cfg.use ~= 1 and OUTM == 1 then
+  if cfg.use ~= 1 and OUTM == 1 and not variOn then
     for it, tk in pairs(startTakes) do
       if r.ValidatePtr(it, "MediaItem*") and tk and r.ValidatePtr(tk, "MediaItem_Take*") then
         r.SetActiveTake(tk)
@@ -802,6 +1026,7 @@ function doRender()
   r.PreventUIRefresh(-1)
   r.UpdateArrange()
   local xs = (times > 1) and (" x" .. times .. (varying and " (chaos " .. cfg.vary .. " %)" or "")) or ""
+  if variOn then xs = " " .. made .. " variation" .. ((made == 1) and "" or "s") .. ((times > 1) and (" x" .. times) or "") .. " (chaos " .. cfg.vary .. " %)" end
   local undoDesc = "GBFR BeaRender: " .. tag .. xs .. " (" .. done .. " item)"
   r.Undo_EndBlock(undoDesc, -1)
   LAST_RENDER = (done > 0) and undoDesc or nil
