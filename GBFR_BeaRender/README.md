@@ -1,170 +1,92 @@
 # GBFR BeaRender
 
-Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and parameter variations are built in.
+**Offline FX rendering for REAPER.** Select items, build a plugin chain, press **Render**: every item gets a new take with the chain printed into it. Your original stays untouched.
+
+![BeaRender](images/screenshot.png)
 
 Version 1.0.17 · by GBFR
 
-![GBFR BeaRender](images/screenshot.png)
-
-## Requirements
-
-- REAPER 6.x or newer
-- **ReaImGui** 0.10 or newer (from ReaPack)
-- Optional: **js_ReaScriptAPI** (ReaPack), so the script can calibrate its text alignment on its own. Without it everything works; the fine text centring may be off by a pixel.
+---
 
 ## Install
 
-**With ReaPack (recommended, it also updates the script):**
-
-1. Install **ReaImGui** from ReaPack: *Extensions > ReaPack > Browse packages > ReaImGui*. Restart REAPER.
+1. In REAPER install **ReaImGui** from *Extensions > ReaPack > Browse packages*, then restart REAPER.
 2. *Extensions > ReaPack > Import repositories...* and paste:
    `https://github.com/GabrieleFraternali/GBFR-ReaScripts/raw/main/index.xml`
-3. *Extensions > ReaPack > Browse packages*, search **GBFR BeaRender**, right-click it > *Install*, then *Apply*.
-4. Open the Action list, find **GBFR_BeaRender** and run it. The four helper scripts (Preview, Render, Next Clip, Previous Clip) are installed too, for global shortcuts.
+3. *Extensions > ReaPack > Browse packages*, find **GBFR_BeaRender**, right-click > *Install*, then *Apply*.
 
-To update later: *Extensions > ReaPack > Synchronize packages*.
+Run the script from the Actions list (`GBFR_BeaRender`). To update later: *Extensions > ReaPack > Synchronize packages*.
 
-**By hand:**
+---
 
-1. Install **ReaImGui** as above.
-2. Download this repository (green **Code** button > *Download ZIP*) and unzip it.
-3. Copy these into the **same folder** (any folder, for example REAPER's `Scripts`): `GBFR_BeaRender.lua`, the folder `BeaRender` (do not rename or split it), and the four helper scripts.
-4. In REAPER: *Actions > Show action list > New action > Load ReaScript...* and pick `GBFR_BeaRender.lua`. Do the same for the helper scripts if you want global shortcuts.
+## Your first render
 
-The first launch creates a track called **BEARENDER** at the top of the project. The plugins of the chain live there. When the window closes they go offline (zero CPU).
+1. **Select** one or more items.
+2. **Add plugins** to *Current FX* (or load a saved chain).
+3. Press **Preview** to listen while you tweak.
+4. Press **Render**. The result is a new take; Ctrl+Z undoes it in one step.
 
-## How it works
+---
 
-1. Select the items you want to process.
-2. **Current FX**: click **+ Add FX** and add plugins, or load a saved chain from **FX Chains**.
-3. Set the options: four sliders (Handles, Tail, Repeat, Chaos), six dropdown tiles (Process, Mode, Playlist, Name, Normalize, Result) and the Channels strip.
-4. **Preview** to listen, **RENDER** to print.
+## The window
 
-Your original take stays untouched. Ctrl+Z (Cmd+Z on macOS) undoes a whole render in one step.
+![The window, numbered](images/window_numbered.png)
 
-## Options
+1. **Selection:** how many items will be processed.
+2. **Plugin list:** click to open a plugin, drag to reorder, Alt+click to remove. The dice randomizes its parameters.
+3. **FX / Save chain / FX window:** turn the whole chain off for A/B, save it, or open REAPER's FX window.
+4. **Sliders:** *Handles* (extra audio before and after, for later edits), *Tail* (reverb and delay tails), *Repeat* (render of the render), *Chaos* (parameters move a little on each repeat).
+5. **Process / Mode / Playlist:** each item on its own or a whole folder; normal or reverse + tail; new take or keep the source.
+6. **Name / Normalize / Result:** the new take's name, peak or loudness target, and where the result goes (new take, new item, new track).
+7. **Channels:** stereo, downmix, or only the left or right channel.
+8. **Preview and Render.** Ctrl+Space previews, Enter renders.
 
-**Render**
-- *Process*: Clip by clip (each item on its own) or Folder (see below).
-- *Folder* (Process): with a folder item selected (for example an NVK folder item) the whole folder is mixed down first (REAPER's own stereo post-fader stem render) and the plugins work on that mix. The result is one item on a new track after the folder; the folder and its children stay as they were, and Result offers New track or New track + mute (the folder is muted). Normally, with a folder item selected, BeaRender renders its children and ignores the folder item itself.
-- *Mode*: Normal, or Reverse + tail (reverse, process, reverse again: the tail plays before the sound; needs a manual Tail).
-- *Playlist*: Use new take (the render becomes the active take) or Keep source.
-- *Name*: Name [Chain] / Name_01 / Name [Chain] 01.
-- *Result*: Current item (new take) / New item right / New track (below the source track) / New track + mute original.
+---
 
-**Channels** (strip under the tiles)
-- *Stereo*: the render keeps its channels.
-- *DownMix*: left and right are summed into one mono channel.
-- *Mono L* / *Mono R*: only that channel is kept, as one mono channel. The plugins see that channel as dual mono.
-- Right-click the strip to go back to Stereo.
+## Repeat and Chaos
 
-**Time**
-- *Handles*: extra audio rendered before and after each item, so you can still extend it after rendering.
-- *Tail*: extends the end of the item for reverb and delay tails. **Auto** renders until the sound fades below -60 dB.
+![Repeat](images/repeat.png)
 
-**Output**
-- *Repeat*: render of the render, N passes (x1 to x20); only the source and the last take are kept.
-- *Keep the level* (Settings, on by default): with Repeat, if Normalize is on every pass is normalized to the Normalize target; with Normalize Off every pass is brought back to the level of the first pass. Switch it off to let levels and feedback build up, and lower your monitoring first.
-- *Normalize*: peak 0 / -1 / -3 dB or loudness -16 / -23 LUFS. The measure is made by REAPER; if your REAPER cannot do it, the LUFS targets need the SWS extension. Normalize is the last step of every render, after the channel mode.
-- *Chaos*: with Repeat above 1, pass 1 uses your settings and every later pass moves the parameters a bit around them. The plugins go back to your settings at the end. The zigzag symbol on each plugin row switches Chaos on or off for that plugin. **Right-click the zigzag symbol** (or the dice) to choose which parameters of that plugin move: a panel lists them with a search box. The choice belongs to each plugin instance and is saved with chains, slots and history.
+*Repeat* runs the chain again on its own result, up to 20 times. With **Chaos**, every pass after the first moves the plugin parameters a little, so each repeat sounds different. Right-click the zigzag symbol on a plugin to choose which of its parameters can move.
 
-**Item volume.** In Clip by clip / Normal mode, the item volume is the input level of the chain, as in Preview. After the render the item goes back to 0 dB.
+---
 
-**Small window.** Everything under the title scrolls when the window (or the docker) is too small, in every tab and in Settings.
+## Folder items
 
-## Shortcuts
+![Folder](images/folder.png)
 
-Shortcuts work while the BeaRender window has focus. On macOS read **Cmd** for Ctrl and **Opt** for Alt.
+With **Process = Folder** and a folder item selected (for example an NVK folder item), the whole folder is mixed down first and the chain works on that mix. The result is one item on a new track after the folder. *Result* can leave the folder as it is, or mute it.
 
-| Key | Action |
-|---|---|
-| Ctrl+Space | Start / stop Preview |
-| Space | Stop Preview, or REAPER play / stop |
-| Enter | Render |
-| Left / Right arrow | Previous / next clip while previewing |
-| Ctrl+Z | Undo (also undoes a render) |
-| Ctrl+Shift+Z or Ctrl+Y | Redo |
-| Esc | Close the window |
+---
 
-**Global shortcuts (any window).** Assign your own keys to the four helper scripts in REAPER's action list: `GBFR_BeaRender - Preview`, `GBFR_BeaRender - Render`, `GBFR_BeaRender - Next Clip`, `GBFR_BeaRender - Previous Clip`. The window tooltips then show your keys.
+## Chains and quick slots
 
-### Current FX list
+![FX Chains](images/tab_chains.png)
 
-| Action | Result |
-|---|---|
-| Click a plugin | Open it |
-| Shift+click | Bypass / turn on |
-| Alt+click | Remove |
-| Drag | Reorder |
-| Ctrl+drag | Copy |
-| Drag out of the list | Remove |
-| Click the square on the left | Bypass this plugin |
-| Dry/wet knob: drag | Change wet (Shift = fine) |
-| Dry/wet knob: double-click or right-click | Back to 100 % |
-| Chaos symbol: click | Chaos on / off for this plugin |
-| Chaos symbol or dice: right-click | Choose which parameters the Chaos (and the dice) move |
-| Dice | Randomize the plugin's parameters (by the Chaos amount; mix, output, overall gain (the gain of an EQ band is moved), level, trim, input, ceiling, bypass and the plugin window settings such as background, theme, color scheme, UI scale or zoom are never touched) |
-| **FX** switch | Turn the whole chain off for A/B in Preview |
+Save a chain and it appears in **FX Chains**, together with every `.RfxChain` in REAPER's FXChains folder. The five round **slots** next to *History* keep your favourite chains one click away. **History** remembers the chains you rendered with.
 
-### FX Chains and History
-
-| Action | Result |
-|---|---|
-| Click a chain | Load (replaces the current one) |
-| Ctrl+click | Append |
-| Shift+click on a template (T) | Plugins only, no settings |
-| Drag a chain onto Current FX | Insert at that position |
-| Enter in the search box | Load the first match |
-| Slots 1-5 (right side, next to History) | Click an empty slot: save the current chain there. Click a full one: load it. A slot you loaded or saved follows every change you make. Ctrl+click or right-click: save the current chain over it. Alt+click: empty it |
-| History button | Opens a list: each chain you rendered with, once; rendering again with the same chain moves it to the top |
-| History: click | Reload that chain and its settings |
-| History: Ctrl+click | Reload and render again |
-| History: right-click | Save as chain, save in slot 1-5, or remove from the history |
-| History: Clear history | Delete the whole history (button at the bottom of the list) |
-
-### Sliders and fields
-
-| Action | Result |
-|---|---|
-| Drag | Change the value (Shift = fine) |
-| Ctrl+click | Type a value |
-| Right-click | Reset to default |
-
-## Preview
-
-Plays the selected items through the chain, looped and soloed, while you tweak the plugins. With Repeat above 1 you hear the chain repeated, live (the *Keep the level* setting is applied only by Render). With several clips selected they play one after the other, skipping the silence between them (Settings > Preview to loop one clip at a time). With Process = Folder and a folder item selected, the folder plays as it is (children and the plugins on their tracks) through a temporary send, which is removed when the Preview stops.
-
-Preview is off while Chaos is above 0 and in Reverse + tail mode: every render would sound different or needs the audio already rendered.
-
-## Chains and templates
-
-**Save chain** writes `FXChains/GBFR BeaRender/<name>.RfxChain`. Saved with settings it becomes a **template** (T) that also restores handles, tail, mode and the other options. The FX Chains tab lists every .RfxChain in REAPER's FXChains folder.
-
-## Settings (gear in the header)
-
-Theme (Midnight / Dark / Light), accent colour, zoom, font, *Keep the original take clean* (no plugins left on the source take), *Keep the whole file* (the item keeps your cut, but the whole audio file goes through the chain and stays inside the new take; Clip by clip, Normal mode only; off by default), *Keep the level* (with Repeat; on by default), *Several clips: one after the other*, *Show tooltips*, and **Reset all settings** (every option back to its factory value; chains, slots, history and your Chaos choices are kept).
-
-## Troubleshooting
-
-- *"A file is missing or damaged"*: the `BeaRender` folder must sit next to `GBFR_BeaRender.lua`.
-- *"ReaImGui is missing"*: install it from ReaPack and restart REAPER.
-- A render fails or a plugin is offline: the status line under the controls says why; plugins always go back to your settings.
-
-Bug reports and ideas: [open an issue](https://github.com/GabrieleFraternali/GBFR-ReaScripts/issues) and say the version (shown in the header), your OS, the plugin and the exact steps.
-
-## Credits
-
-The rounded font is [Fredoka](https://fonts.google.com/specimen/Fredoka), under the SIL Open Font License (see `BeaRender/fonts/OFL.txt`).
+---
 
 ## Toolbar icons
 
-The `toolbar_icons` folder contains bear icons for a REAPER toolbar (normal, hover and active states, in 100%, 150% and 200% sizes):
+![Toolbar icons](images/toolbar.png)
 
-- `GBFR_BeaRender` for the main window
-- `GBFR_BeaRender_Render`, `GBFR_BeaRender_Preview`, `GBFR_BeaRender_Previous_Clip`, `GBFR_BeaRender_Next_Clip` for the helper scripts
+Bear icons for the main window and the four helper actions (Preview, Render, Previous clip, Next clip). With ReaPack they are installed for you; add a button to a toolbar (*right-click the toolbar > Customize toolbar > Add*), pick the script and choose the icon.
 
-1. If you installed with ReaPack, the icons are already in place (Data/toolbar_icons). By hand: copy the `toolbar_icons` folder contents into the `Data/toolbar_icons` folder of your REAPER resource path (the 150 and 200 subfolders go with it).
-2. Add a button to a toolbar (right-click the toolbar > Customize toolbar > Add), choose the script action, then use "Icon/image" to pick the icon.
+---
+
+## Settings
+
+![Settings](images/settings.png)
+
+Theme (Midnight, Dark, Light), accent colour, zoom, font, and a few options such as keeping the original take clean or levelling every repeat.
+
+---
+
+## More
+
+- [Full reference](docs/REFERENCE.md): all options, shortcuts, chains, troubleshooting.
+- Bugs and ideas: [open an issue](https://github.com/GabrieleFraternali/GBFR-ReaScripts/issues) and say the version (shown in the header), your OS, the plugin and the steps.
 
 ## License
 
