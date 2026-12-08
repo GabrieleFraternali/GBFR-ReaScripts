@@ -21,7 +21,7 @@ Version 1.1.2 · by GBFR
 1. Install **ReaImGui** from ReaPack: *Extensions > ReaPack > Browse packages > ReaImGui*. Restart REAPER.
 2. *Extensions > ReaPack > Import repositories...* and paste:
    `https://github.com/GabrieleFraternali/GBFR-ReaScripts/raw/main/index.xml`
-3. *Extensions > ReaPack > Browse packages*, search **GBFR BeaRender**, right-click it > *Install*, then *Apply*.
+3. *Extensions > ReaPack > Browse packages*, search **GBFR_BeaRender**, right-click it > *Install*, then *Apply*.
 4. Open the Action list, find **GBFR_BeaRender** and run it. The four helper scripts (Preview, Render, Next Clip, Previous Clip) are installed too, for global shortcuts.
 
 To update later: *Extensions > ReaPack > Synchronize packages*.
