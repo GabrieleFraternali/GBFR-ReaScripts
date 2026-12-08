@@ -1085,8 +1085,8 @@ function drawBody()
   at3(0, 0)
   cfg.proc = labelled("Process", "process", function(l)
     local k = dropdown("##proc", {
-      { "Clip by clip", "Each item is processed on its own.", "Clip" },
-      { "Folder", "Select a folder item (NVK): the whole folder is mixed down and the chain works on that mix. The result is a single item on a new track; Result: New track or New track + mute (mutes the folder).", "Folder" },
+      { "Clip by clip", "Each item is rendered on its own. With a folder item selected, only its child clips are rendered, not the folder.", "Clip" },
+      { "Folder", "Mixes the selected folder item down first, then renders that mix on a new track.", "Folder" },
     }, (cfg.proc == 3) and 2 or 1, l)
     return (k == 2) and 3 or 1                      -- internal values: 1 Clip by clip, 3 Folder (2 was Selection, removed)
   end, 1)
