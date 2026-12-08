@@ -4,8 +4,8 @@
   <category name="Rendering">
     <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR_BeaRender">
       <metadata><description><![CDATA[Offline FX rendering for REAPER: select items, build a plugin chain, press RENDER and every item gets a new take with the chain printed into it. Requires ReaImGui.]]></description></metadata>
-      <version name="1.1.1" author="GBFR" time="2026-12-08T19:25:01Z">
-        <changelog><![CDATA[1.1.1 Settings: Appearance (theme and colour) comes first, "Accent" is now "Color"; the Render button no longer shows an item count when nothing is selected]]></changelog>
+      <version name="1.1.2" author="GBFR" time="2026-12-08T19:28:10Z">
+        <changelog><![CDATA[1.1.2 Settings: the Back button is no longer cut by the bottom edge of the window]]></changelog>
         <source main="main" file="GBFR_BeaRender.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender.lua</source>
         <source main="main" file="GBFR_BeaRender - Preview.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Preview.lua</source>
         <source main="main" file="GBFR_BeaRender - Render.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Render.lua</source>

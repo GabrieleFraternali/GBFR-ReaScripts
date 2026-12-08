@@ -832,6 +832,7 @@ function drawSettings()
 
   ImGui.Dummy(ctx, 0, px(8))
   if textButton("##back", "Back", px(80), CH) then U.page = nil end
+  ImGui.Dummy(ctx, 0, px(24))                    -- room under Back, so the rounded edge does not cut it
 
   if changed then applyTheme(); saveCfg() end
 end
