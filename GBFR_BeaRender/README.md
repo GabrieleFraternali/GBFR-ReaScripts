@@ -160,6 +160,8 @@ The list is temporary: the next render with Variations replaces it, and closing 
 
 It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched, and Result goes to *New item right*), the square button switches between the **Standard** and the **Compact** layout, the gear opens **Settings**, **X** closes it. Right-click the header to **Dock** or undock the window inside REAPER, or drag the header onto a dock.
 
+<p align="center"><img src="images/header_menu.png" alt="Right-click on the header" width="480"></p>
+
 ### Tabs, slots and History
 
 <p align="center"><img src="images/part_tabs.png" alt="Tabs, slots and History" width="480"></p>
