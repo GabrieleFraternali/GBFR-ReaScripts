@@ -300,7 +300,7 @@ For small spaces. Press the square button in the header (or choose *Settings > L
 
 ### Settings
 
-<p align="center"><img src="images/settings.png" alt="Settings" width="300"></p>
+<p align="center"><img src="images/settings.png" alt="Settings: look" width="250"> <img src="images/settings_2.png" alt="Settings: render options" width="250"> <img src="images/settings_3.png" alt="Settings: preview, help and reset" width="250"></p>
 
 The look first (theme, colour, zoom, layout and font), then the render options (use the new take, snap to markers, gap, keep the level and more), Preview and tooltips.
 
