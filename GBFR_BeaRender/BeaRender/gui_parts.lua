@@ -313,18 +313,17 @@ function resetRenderControls()
 end
 
 -- header button "Reset", same look as Dock. First click: orange "Sure?", a second one within 3 s resets.
--- right = where the button ends
-function resetButton(id, right, y, h)
+-- x = where the button starts; it sits in the FX row, yellow
+function resetButton(id, x, y, h)
   local armed = U.rsT ~= nil and r.time_precise() - U.rsT < 3
   local label = armed and "Sure?" or "Reset"
-  local w = snap(ImGui.CalcTextSize(ctx, "Reset") + px(sprOn() and 30 or 32))   -- same width for both words
-  local x = right - w
+  local w = snap(ImGui.CalcTextSize(ctx, "Reset") + px(sprOn() and 20 or 22))   -- same width for both words
   ImGui.SetCursorScreenPos(ctx, x, y)
   local hit
   if sprOn() and not armed then
-    hit = sprButton(id, x, y, w, { base = "dock", text = label, font = U.F.s12, col = C.paperT })
+    hit = sprButton(id, x, y, w, { base = "dock", text = label, font = U.F.s12, col = C.paperT, keepBase = true, tintHover = 0xFFD64DFF })
   else
-    hit = textButton(id, label, w, h, armed and "warn" or nil)
+    hit = textButton(id, label, w, h, armed and "warn" or "hy")
   end
   tipFor("resetctl")
   if hit then
@@ -342,7 +341,7 @@ function drawHeader(W)
   local x0 = ImGui.GetCursorScreenPos(ctx)
   local wx, wy = ImGui.GetWindowPos(ctx)
   local dl = ImGui.GetWindowDrawList(ctx)
-  local H = snap(px(HEADER_H))
+  local H = snap(px(U.compact and 50 or HEADER_H))      -- a small window gets a slim header
   if ImGui.IsWindowDocked(ctx) then
     ImGui.DrawList_AddRectFilled(dl, wx, wy, wx + W, wy + H, C.header)
   else
@@ -369,9 +368,9 @@ function drawHeader(W)
   end
 
   -- the bear (or the custom logo) at the left
-  local logo = px(63.8)                                    -- Lab: viewBox 116 units in 74 px -> 100 units = 63.8 px
-  local bx = wx + px(66)
-  local by = wy + px(47)
+  local logo = px(U.compact and 40 or 63.8)                -- Lab: viewBox 116 units in 74 px -> 100 units = 63.8 px
+  local bx = wx + px(U.compact and 42 or 56)
+  local by = wy + px(U.compact and 29 or 47)
   if LOGO then
     ImGui.SetCursorScreenPos(ctx, bx - logo / 2, by - logo / 2)
     ImGui.Image(ctx, LOGO, logo, logo)
@@ -380,7 +379,12 @@ function drawHeader(W)
       local box = px(74)
       local over = ImGui.IsWindowHovered(ctx) and
         ImGui.IsMouseHoveringRect(ctx, bx - box / 2, by - box / 2, bx + box / 2, by + box / 2)
+      local S0 = U.S
+      if U.compact then U.S = S0 * 0.58 end                 -- the small header has a small bear
+      U.famLock = true; sprOn()                              -- the bear is always drawn from the full-size pictures (sharper when it is small)
       drawBearSpr(bx, by, over)
+      U.famLock = nil
+      U.S = S0
     else
     -- hover the bear: it winks (the mouse only has to enter; one wink at a time)
     local now = r.time_precise()
@@ -400,7 +404,7 @@ function drawHeader(W)
 
   -- GBFR BEA-RENDER  vX.Y.Z   (BEA in the accent colour, RENDER in white)
   local nSel = selInfo().n
-  local tx = snap(wx + px(115))
+  local tx = snap(wx + px(U.compact and 78 or 105))
   local tx0 = tx
   local function put(str, font, col)
     ImGui.PushFont(ctx, font)
@@ -422,10 +426,6 @@ function drawHeader(W)
       ImGui.DrawList_AddCircleFilled(dl, tx + snap(px(3)), wy + px(28), px(3), C.warn, 12)
       tx = tx + snap(px(6)) + snap(px(7))
     end
-    ImGui.PushFont(ctx, U.F.s11)
-    local _, vh = ImGui.CalcTextSize(ctx, "v" .. VERSION)
-    ImGui.DrawList_AddText(dl, tx, textTop(wy + px(30.5), vh), C.faint, "v" .. VERSION)
-    ImGui.PopFont(ctx)
   else
   put("GBFR", U.F.s17, C.light)
   tx = tx + snap(px(7))
@@ -436,15 +436,15 @@ function drawHeader(W)
     ImGui.DrawList_AddCircleFilled(dl, tx + snap(px(3)), midT, px(3), C.warn, 12)
     tx = tx + snap(px(6)) + snap(px(7))
   end
-  put("v" .. VERSION, U.F.s11, C.faint)
   end
 
-  -- items chip: yellow sticker right of the bear
+  -- items chip: yellow sticker right of the bear (a small window shows it in the FX row instead)
   do
     local str = nSel .. (nSel == 1 and " item selected" or " items selected")
     -- the chip is drawn a bit bigger than the rest (picture, text and size together), on the same centre line
+    local limit = wx + W - px(290)                     -- a small window: the sticker must end before the Reset button
     local S0, F0 = U.S, U.F
-    local centerY = wy + px(52) + px(23) / 2
+    local centerY = U.compact and (wy + px(28)) or (wy + px(52) + px(23) / 2)     -- a small window: on the title row, right of the title
     local k = S0 * CHIP_K
     CHIP_STYLES = CHIP_STYLES or {}
     local key = math.floor(k * 1000 + 0.5) .. FONT
@@ -454,7 +454,17 @@ function drawHeader(W)
     local sw_, sh_ = ImGui.CalcTextSize(ctx, str)
     local sprite = sprOn()
     local cw_, ch_ = snap(sw_ + px(sprite and 28 or 24)), snap(px(sprite and 23 or 22))
-    local cx_, cy_ = tx0, snap(sprite and (centerY - ch_ / 2) or (midC - ch_ / 2))
+    local cx_, cy_ = U.compact and (tx + snap(px(14))) or tx0, snap((sprite or U.compact) and (centerY - ch_ / 2) or (midC - ch_ / 2))
+    local hide = false
+    if U.compact and cx_ + cw_ > limit then              -- too long for the room: the short wording, and if that does not fit either, no sticker
+      str = nSel .. (nSel == 1 and " item" or " items")
+      sw_ = ImGui.CalcTextSize(ctx, str)
+      cw_ = snap(sw_ + px(sprite and 28 or 24))
+      hide = cx_ + cw_ > limit
+    end
+    if U.compact then hide = true end                      -- a small window: the sticker is always in the FX row
+    U.chipHidden = hide
+    if not hide then
     ImGui.SetCursorScreenPos(ctx, cx_, cy_)
     ImGui.InvisibleButton(ctx, "##chip", cw_, ch_)
     tipFor("chip")
@@ -464,6 +474,7 @@ function drawHeader(W)
     else
     local cby = gummy(dl, cx_, cy_, cw_, ch_, snap(ch_ / 2), nSel > 0 and C.chipY or C.ctrl, 0, { sh = snap(px(2)) })
     ImGui.DrawList_AddText(dl, snap(cx_ + (cw_ - sw_) / 2), textTop(cby + ch_ / 2, sh_), nSel > 0 and C.ink or C.dim, str)
+    end
     end
     ImGui.PopFont(ctx)
     U.S, U.F = S0, F0
@@ -481,25 +492,76 @@ function drawHeader(W)
   local bs = snap(px(30))                                  -- Lab: gear 30x30, Dock 59x30, close 32x30
   local cwid = snap(px(32))
   local byy = snap(wy + px(13))
-  local rightEdge = snap(wx + W - px(23))
+  local rightEdge = snap(wx + W - px(U.compact and 12 or 14))
   local closeX = rightEdge - cwid
-  local dockX = closeX - px(6) - dw
-  local gearX = dockX - px(6) - bs
-  resetButton("##resetctl", gearX - px(6), byy, bs)
+  local gearX = closeX - px(6) - bs                         -- the gear is next to the close button; Dock / Undock is in the right-click menu
+  do                                                       -- layout switch: standard / compact
+    local lx, ly = snap(gearX - px(6) - cwid), byy                   -- left of the gear, on the title row
+    ImGui.SetCursorScreenPos(ctx, lx, ly)
+    local lhit, LT
+    if sprOn() then                                           -- the round paper button of the close button, azure on hover
+      lhit, _, _, LT = sprButton("##layout", lx, ly, cwid, { base = "xbtn", keepBase = true, tint = (cfg.layout == 1) and 0x7CC8FFFF or nil, tintHover = 0x7CC8FFFF })    -- azure while the compact layout is on
+    else
+      lhit = ImGui.InvisibleButton(ctx, "##layout", cwid, cwid)
+      local lov, lheld = ImGui.IsItemHovered(ctx), ImGui.IsItemActive(ctx)
+      local lby = gummy(ImGui.GetWindowDrawList(ctx), lx, ly, cwid, cwid, cwid / 2, (lov or cfg.layout == 1) and 0x7CC8FFFF or C.paper, lheld and 2 or (lov and 1 or 0))
+      LT = { tx = 0, ty = lby - ly, ang = 0 }
+    end
+    tipFor("layout")
+    local ldl = ImGui.GetWindowDrawList(ctx)
+    local lhgt = sprOn() and select(2, sprSize("xbtn")) * px(1) or cwid        -- the picture is as high as the close button, not as wide
+    local lcx, lcy, lo = lx + cwid / 2, ly + lhgt / 2, px(7)
+    local lcol = C.paperT
+    -- the symbol follows the button when it lifts, tilts and sinks
+    local lT = LT or { tx = 0, ty = 0, ang = 0 }
+    local lca, lsa = math.cos(lT.ang or 0), math.sin(lT.ang or 0)
+    local function LP(dx, dy) return lcx + dx * lca - dy * lsa + (lT.tx or 0), lcy + dx * lsa + dy * lca + (lT.ty or 0) end
+    local ax, ay = LP(-lo, -lo); local bx_, by_ = LP(lo, -lo); local cx_, cy_ = LP(lo, lo); local dx_, dy_ = LP(-lo, lo)
+    ImGui.DrawList_AddQuad(ldl, ax, ay, bx_, by_, cx_, cy_, dx_, dy_, lcol, math.max(1.5, px(1.6)))
+    local m1, m2 = lo - px(2.5), lo - px(2.5) - px(5)
+    local ix1, iy1 = LP(-m1, m2); local ix2, iy2 = LP(-m1 + px(5), m2); local ix3, iy3 = LP(-m1 + px(5), m1); local ix4, iy4 = LP(-m1, m1)
+    ImGui.DrawList_AddQuadFilled(ldl, ix1, iy1, ix2, iy2, ix3, iy3, ix4, iy4, lcol)
+    if lhit then cfg.layout = 1 - cfg.layout; saveCfg() end
+    local rsW = snap(ImGui.CalcTextSize(ctx, "Reset") + px(22))
+    resetButton("##resetctl", lx - px(6) - rsW, byy, bs)      -- Reset (yellow), left of the layout button
+  end
   ImGui.SetCursorScreenPos(ctx, gearX, byy)
   if gearButton("##gear", bs, U.page == "settings") then
     if U.page == "settings" then U.page = nil else U.page = "settings" end
   end
   tipFor("gear")
-  ImGui.SetCursorScreenPos(ctx, dockX, byy)
-  local dockHit
-  if sprOn() then
-    dockHit = sprButton("##dock", dockX, byy, dw, { base = "dock", text = dockLabel, font = U.F.s12, col = C.paperT })
-  else
-    dockHit = textButton("##dock", dockLabel, dw, bs)
+  -- the title says how to dock (this window has no title bar to drag into a dock)
+  ImGui.SetCursorScreenPos(ctx, tx0, wy + px(6))
+  ImGui.InvisibleButton(ctx, "##titlehint", math.max(snap(px(60)), tx - tx0), snap(px(28)))
+  tipFor("dockhint")
+  -- right-click on the header: Dock / Undock
+  if ImGui.IsMouseClicked(ctx, ImGui.MouseButton_Right) and ImGui.IsWindowHovered(ctx)
+     and ImGui.IsMouseHoveringRect(ctx, wx, wy, wx + W, wy + H) then
+    ImGui.OpenPopup(ctx, "##hdrmenu")
   end
-  if dockHit then U.dockReq = docked and 0 or cfg.lastDock end
-  tipFor("dock")
+  -- the menu looks like the History one: dark panel, black outline, rounded; the entry is the same pill as Reset
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(10), px(10))
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupBorderSize, math.max(2, snap(px(2))))
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupRounding, snap(px(18)))
+  ImGui.PushStyleColor(ctx, ImGui.Col_Border, C.ink)
+  ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.bg)
+  if ImGui.BeginPopup(ctx, "##hdrmenu") then
+    local mw = snap(math.max(px(90), ImGui.CalcTextSize(ctx, "Undock") + px(36)))
+    local mx, my = ImGui.GetCursorScreenPos(ctx)
+    local hit
+    if sprOn() then
+      hit = sprButton("##dockitem", mx, my, mw, { base = "dock", text = dockLabel, font = U.F.s12, col = C.paperT, keepBase = true, tintHover = 0xFFD64DFF })
+    else
+      hit = textButton("##dockitem", dockLabel, mw, snap(px(34)), "hy")
+    end
+    if hit then
+      U.dockReq = docked and 0 or cfg.lastDock
+      ImGui.CloseCurrentPopup(ctx)
+    end
+    ImGui.EndPopup(ctx)
+  end
+  ImGui.PopStyleColor(ctx, 2)
+  ImGui.PopStyleVar(ctx, 3)
   ImGui.SetCursorScreenPos(ctx, closeX, byy)
   if closeButton("##close", cwid, bs) then U.open = false end
   ImGui.PopFont(ctx)
@@ -790,6 +852,15 @@ local function drawCurrentFxInner(w, h)
     local _, listTop = ImGui.GetCursorScreenPos(ctx)
     -- while dragging: where would the plugin go? (computed on the original rows, so the
     -- slot opening below does not make it jump)
+    local NCc = 2                              -- columns of cards: 2 or 3 in both windows (cards at least 180 px wide in the small one, 230 px in the big one)
+    do
+      local av = ImGui.GetContentRegionAvail(ctx) - sbRoom()
+      local g8 = snap(px(8))
+      if U.compact then NCc = math.max(2, math.min(3, math.floor((av + g8) / (px(225) + g8))))      -- (the list is drawn at 80 %: 225 list px are 180 real px)
+      else NCc = math.max(2, math.min(4, math.floor((av + g8) / (px(230) + g8)))) end      -- the big window: 2 columns at its narrowest, up to 4 when wide
+    end
+    local GRID = U.compact or NCc > 1           -- cards in a grid (instead of one full row each)
+    U.fxCols = NCc
     local gap
     local D = U.drag or U.cdrag                -- plugin being moved, or chain being inserted
     if D then
@@ -802,8 +873,14 @@ local function drawCurrentFxInner(w, h)
         U.drag.copy = ctrlDown()
         U.drag.remove = not inside            -- dropped outside the list = remove
       end
-      if inside then
+      if inside and not GRID then
         gap = math.max(0, math.min(n, math.floor((my - listTop) / step + 0.5)))
+      elseif inside then                       -- small window: the cards are in a grid of two columns
+        local gcx = ImGui.GetCursorScreenPos(ctx)
+        local colW = (ImGui.GetContentRegionAvail(ctx) - sbRoom()) / NCc
+        local col = math.max(0, math.min(NCc - 1, math.floor((mx - gcx) / colW)))
+        local row = math.max(0, math.floor((my - listTop) / step))
+        gap = math.max(0, math.min(n, row * NCc + col))
       end
       D.gap = gap
       -- auto-scroll near the edges
@@ -835,11 +912,52 @@ local function drawCurrentFxInner(w, h)
     local rmIdx                                -- plugin to remove (done after the loop: the rows below still use the old indexes)
     local SH = snap(px(4))                     -- hard shadow under every card (Lab: 4 px)
     local LN = math.max(2, snap(px(3)))        -- ink outline (Lab: 3 px)
+    local cx0, cy0 = ImGui.GetCursorScreenPos(ctx)
+    local gapC = snap(px(8))
+    local plusGap = snap(px(16))
+    local rwC = ImGui.GetContentRegionAvail(ctx) - sbRoom()
+    local halfC = math.floor((rwC - gapC * (NCc - 1)) / NCc)
+    local wideC = true                            -- every card has all its controls: the whole list is drawn smaller in a small window
+    local pcC, prowC = 0, 0
+    local function slotCell()                    -- small window: the place where the plugin lands is one more cell of the grid, that opens like the row of the big window
+      local k = math.min(1, (r.time_precise() - (U.slotT or 0)) / 0.12)
+      k = 1 - (1 - k) ^ 3
+      local sx, sy = cx0 + pcC * (halfC + gapC), cy0 + prowC
+      local sh = math.max(1, snap(rowH * k))
+      local sy2 = sy + snap((rowH - sh) / 2)
+      local col = (U.drag and U.drag.copy) and C.warn or C.line
+      local sr = math.min(snap(px(16)), sh / 2)
+      ImGui.DrawList_AddRectFilled(dl, sx, sy2, sx + halfC, sy2 + sh, (col & 0xFFFFFF00) | 0x22, sr)
+      dashedRRect(dl, sx + 1, sy2 + 1, halfC - 2, sh - 2, sr, col, 2, px(8), px(5))
+      if k >= 0.99 then
+        local lab = U.cdrag and "Insert chain here" or (U.drag.copy and "Copy here" or "Move here")
+        ImGui.PushFont(ctx, U.F.s12)
+        local tw_, th_ = ImGui.CalcTextSize(ctx, lab)
+        ImGui.DrawList_AddText(dl, snap(sx + (halfC - tw_) / 2), textTop(sy + rowH / 2, th_), col, lab)
+        ImGui.PopFont(ctx)
+      end
+      pcC = pcC + 1; if pcC >= NCc then pcC = 0; prowC = prowC + step end
+    end
     for i = 0, n - 1 do
-      if D and gap == i then slot() end
+      if D and gap == i then if GRID then slotCell() else slot() end end
+      local isFull, itemW = true, nil
+      if GRID then
+        -- small window: the chosen plugin keeps its full row, the others are small cards, two by two
+        isFull = wideC or (i == cfg.sel)
+        if isFull and not wideC then
+          if pcC ~= 0 then pcC = 0; prowC = prowC + step end
+          itemW = rwC
+          ImGui.SetCursorScreenPos(ctx, cx0, cy0 + prowC)
+          prowC = prowC + step
+        else
+          itemW = halfC
+          ImGui.SetCursorScreenPos(ctx, cx0 + pcC * (halfC + gapC), cy0 + prowC)
+          pcC = pcC + 1; if pcC >= NCc then pcC = 0; prowC = prowC + step end
+        end
+      end
       local x, y = ImGui.GetCursorScreenPos(ctx)
       x, y = snap(x), snap(y)
-      local rw = ImGui.GetContentRegionAvail(ctx) - sbRoom()
+      local rw = itemW or (ImGui.GetContentRegionAvail(ctx) - sbRoom())
       local cw_ = rw                           -- the card; the shadow hangs below
       local enabled = r.TrackFX_GetEnabled(hld, i)
       local dragged = U.drag and U.drag.src == i and not U.drag.copy
@@ -893,7 +1011,7 @@ local function drawCurrentFxInner(w, h)
       local dX    = kX + kd + G
       local vS    = snap(px(VARY_W))
       local vX    = dX + dS + G
-      local nameX = vX + vS + G
+      local nameX = isFull and (vX + vS + G) or (sqX + sq + G)       -- a small card: number, LED and name only
       -- a click on one of the little buttons (LED, knob, dice, Chaos) only works that button:
       -- it does not select the plugin, open its window or move the card
       if rowHit and not (hitMx > numX + numD and hitMx < nameX - G / 2) then
@@ -922,17 +1040,23 @@ local function drawCurrentFxInner(w, h)
       -- number: round badge, aqua (grey when the plugin is off)
       do
         local ncx = numX + numD / 2
+        local NK = 0.92                                    -- the badge a little smaller than its slot
+        local nlab = tostring(i + 1)
+        local ndx = (nlab == "1") and px(0.6) or 0         -- the "1" has its mass on the left: a touch to the right
         if SP then
-          sprDraw(dl, enabled and "num" or "num_byp", numX, cy - numD / 2, 0)
-          boxText(dl, numX, cy - numD / 2, numD, numD, enabled and C.inkT or C.offNumT, tostring(i + 1), U.F.s15)
+          local S0 = U.S
+          U.S = S0 * NK
+          sprDraw(dl, enabled and "num" or "num_byp", numX + numD * (1 - NK) / 2, cy - numD * NK / 2, 0)
+          U.S = S0
+          boxText(dl, numX + ndx, cy - numD / 2, numD, numD, enabled and C.inkT or C.offNumT, nlab, U.F.s14)
         else
-        ImGui.DrawList_AddCircleFilled(dl, ncx, cy, numD / 2, enabled and C.line or C.offNum, 28)
-        ImGui.DrawList_AddCircle(dl, ncx, cy, numD / 2 - LN / 2, C.ink, 28, LN)
-        boxText(dl, numX, cy - numD / 2, numD, numD, enabled and C.inkT or C.offNumT, tostring(i + 1), U.F.bold)
+        ImGui.DrawList_AddCircleFilled(dl, ncx, cy, numD * NK / 2, enabled and C.line or C.offNum, 28)
+        ImGui.DrawList_AddCircle(dl, ncx, cy, numD * NK / 2 - LN / 2, C.ink, 28, LN)
+        boxText(dl, numX + ndx, cy - numD / 2, numD, numD, enabled and C.inkT or C.offNumT, nlab, U.F.bold)
         end
       end
       -- right-hand columns on a fixed grid, same x on every row: | format | maker |
-      local showMeta = cw_ > px(380)
+      local showMeta = false                                  -- no format tag and maker any more: the name gets the room
       local TK = 20 / 18                                              -- format tag and maker a little bigger
       local venW, fmtW = snap(px(100)), snap(px(44 * TK))
       local venX = x + cw_ - snap(px(15)) - venW
@@ -982,7 +1106,7 @@ local function drawCurrentFxInner(w, h)
       -- dry/wet knob: drag up/down (Shift = fine), wheel, double-click or right-click = 100 %
       local wetLabel = nil
       local wetIdx = wetIndex(hld, i)
-      if wetIdx and wetIdx >= 0 then
+      if isFull and wetIdx and wetIdx >= 0 then
         local wet = r.TrackFX_GetParamNormalized(hld, i, wetIdx)
         ImGui.SetCursorScreenPos(ctx, kX - snap(px(2)), y)
         ImGui.InvisibleButton(ctx, "##wet", kd + snap(px(4)), rowH)
@@ -1021,6 +1145,7 @@ local function drawCurrentFxInner(w, h)
                                     ImGui.DrawFlags_None, th_)
         end
       end
+      if isFull then
       -- dice: randomize every parameter of this plugin
       ImGui.SetCursorScreenPos(ctx, dX - snap(px(2)), y)
       local key = r.TrackFX_GetFXGUID and r.TrackFX_GetFXGUID(hld, i) or tostring(i)
@@ -1062,6 +1187,7 @@ local function drawCurrentFxInner(w, h)
         local hv = spring("vary" .. i, vOver and 1 or 0, 380, 18)
         drawVaryIcon(dl, vX, cy, vOn and (vOver and C.light or (enabled and C.line or C.offLed)) or C.faint, 1 + 0.25 * hv)
       end
+      end
       ImGui.PopID(ctx)
       ImGui.SetCursorScreenPos(ctx, nextX, nextY)
 
@@ -1081,30 +1207,50 @@ local function drawCurrentFxInner(w, h)
       end
     end
     if rmIdx then removePlugin(rmIdx) end
-    if D and gap == n then slot() end
+    if D and gap == n then if GRID then slotCell() else slot() end end
+    local dropOnAdd                               -- (the drop place is a cell of the grid now: no outline over the "+")
     -- "+" row right under the last plugin: dashed outline
     do
+      local rw = ImGui.GetContentRegionAvail(ctx) - sbRoom()      -- the same width as the plugin cards
+      if GRID then                                 -- grid: the "+" is one more card
+        rw = (n == 0 and not (D and gap)) and rwC or halfC      -- no plugin yet: one big bar across the list; otherwise one more card in the next free place
+        local mC = n + ((D and gap) and 1 or 0)         -- the cell after the last plugin (and after the drop place)
+        ImGui.SetCursorScreenPos(ctx, cx0 + (mC % NCc) * (halfC + gapC), cy0 + (mC // NCc) * step)
+      end
       local x, y = ImGui.GetCursorScreenPos(ctx)
       x, y = snap(x), snap(y)
-      local rw = ImGui.GetContentRegionAvail(ctx)
       if ImGui.InvisibleButton(ctx, "##addrow", rw, rowH) then addPlugin() end
       local over = ImGui.IsItemHovered(ctx)
       tipFor("add")
       local cw_ = rw
       if sprOn() then
-        sprDraw(dl, over and "addrow_h" or "addrow", x, y, cw_)
+        -- the same dashes as at rest, only tinted: the picture is grey, so it is multiplied by accent / grey (the picture of the
+        -- hover state has stray lines above and below)
+        local tint = 0xFFFFFFFF
+        if over or dropOnAdd then
+          ImGui.DrawList_AddRectFilled(dl, x + 1, y + 1, x + cw_ - 1, y + rowH - 1, C.hover, snap(rowH / 2))      -- the inside gets lighter, as in the original
+          local function ch(c, sh) return (c >> sh) & 0xFF end
+          local out = 0
+          for _, sh in ipairs({ 24, 16, 8 }) do
+            local g = math.max(1, ch(C.faint, sh))
+            out = (out << 8) | math.min(255, math.floor(ch(dropOnAdd or C.line, sh) * 255 / g + 0.5))
+          end
+          tint = (out << 8) | 0xFF
+        end
+        sprDraw(dl, "addrow", x, y, cw_, { col = tint })
       else
       if over then ImGui.DrawList_AddRectFilled(dl, x, y, x + cw_, y + rowH, C.hover, snap(px(22))) end
       dashedRRect(dl, x + LN / 2, y + LN / 2, cw_ - LN, rowH - LN, snap(px(22)), over and C.line or C.faint, LN, px(9), px(6))
       end
       -- plus: two bars crossing at the exact centre
       local pcx, pcy = x + snap(px(22)), y + snap(rowH / 2)   -- left, like the Lab
-      local k = snap(px(5))
-      local th = math.max(2, snap(px(2.6)))
       local pc = (over and not sprOn()) and C.light or C.line
-      ImGui.DrawList_AddRectFilled(dl, pcx - k, pcy - th / 2, pcx + k, pcy + th / 2, pc)
-      ImGui.DrawList_AddRectFilled(dl, pcx - th / 2, pcy - k, pcx + th / 2, pcy + k, pc)
+      ImGui.PushFont(ctx, U.F.s20)                           -- a "+" of the UI font, centred on the same point
+      local ptw, pth = ImGui.CalcTextSize(ctx, "+")
+      ImGui.DrawList_AddText(dl, snap(pcx - ptw / 2), textTop(pcy - px(1.5), pth), pc, "+")      -- the glyph sits a little low in its line: lifted to the middle of the card
+      ImGui.PopFont(ctx)
     end
+    if GRID then local mC = n + ((D and gap) and 1 or 0); ImGui.SetCursorScreenPos(ctx, cx0, cy0 + (mC // NCc + 1) * step) end
     ImGui.Dummy(ctx, 0, 0) -- closes the layout after the last row (cursor was moved by hand)
     if U.drag then
       if ImGui.IsKeyPressed(ctx, ImGui.Key_Escape, false) then
@@ -1138,7 +1284,7 @@ LIST_K = 1.0
 local LIST_STYLES = {}
 function drawCurrentFx(w, h)
   local S0, F0 = U.S, U.F
-  local k = S0 * LIST_K
+  local k = S0 * (U.compact and 0.8 or LIST_K)       -- a small window draws the list smaller, so two cards fit side by side
   local key = math.floor(k * 1000 + 0.5) .. FONT
   U.S = k
   LIST_STYLES[key] = LIST_STYLES[key] or styles(k)
@@ -1386,9 +1532,23 @@ function historyPopup(ax, ay, aw, ah)
     ImGui.PopFont(ctx)
     ImGui.Dummy(ctx, innerW, CH)
     local half = math.floor((innerW - px(6)) / 2)
-    if textButton("##tabvari", "Variations", half, CH, vari and "accent" or nil) then U.histTab = 2 end
+    -- the two tabs look like the tabs of the window (aqua pill when open, grey when not; the grey one rises on hover)
+    local function histTab(id, label, w, on)
+      if not sprOn() then return textButton(id, label, w, CH, on and "accent" or nil) end
+      local x, y = ImGui.GetCursorScreenPos(ctx)
+      x, y = snap(x), snap(y)
+      local hit = ImGui.InvisibleButton(ctx, id, w, CH)
+      local over = ImGui.IsItemHovered(ctx)
+      local ty = ((not on and over) and -snap(px(2))) or 0
+      sprDraw(pdl, on and "tab_on" or (over and "tab_off_h" or "tab_off"), x, y, w, { tx = 0, ty = ty, ang = 0, sc = 1 })
+      ImGui.PushFont(ctx, U.F.s14)
+      boxText(pdl, x, y + ty - snap(px(2)), w, CH, on and C.inkT or (over and C.bright or C.text), label, U.F.s14)      -- the pill body is a little above the middle of its box (outline and shadow below)
+      ImGui.PopFont(ctx)
+      return hit
+    end
+    if histTab("##tabvari", "Variations", half, vari) then U.histTab = 2 end
     ImGui.SameLine(ctx)
-    if textButton("##tabchains", "Chains", half, CH, (not vari) and "accent" or nil) then U.histTab = 1 end
+    if histTab("##tabchains", "Chains", half, not vari) then U.histTab = 1 end
     if n > 0 then
       ImGui.PushStyleColor(ctx, ImGui.Col_ChildBg, 0)
       ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, 0, 0)

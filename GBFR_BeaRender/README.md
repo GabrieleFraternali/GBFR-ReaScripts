@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.10 · by GBFR
+Version 1.1.11 · by GBFR
 
 ---
 
@@ -158,7 +158,7 @@ The list is temporary: the next render with Variations replaces it, and closing 
 
 <p align="center"><img src="images/part_header.png" alt="Header" width="480"></p>
 
-It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched, and Result goes to *New item right*), the gear opens **Settings**, **Dock** docks the window inside REAPER, **X** closes it.
+It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched, and Result goes to *New item right*), the square button switches between the **Standard** and the **Compact** layout, the gear opens **Settings**, **X** closes it. Right-click the header to **Dock** or undock the window inside REAPER, or drag the header onto a dock.
 
 ### Tabs, slots and History
 
@@ -183,7 +183,7 @@ From left to right:
 | Zigzag | Includes this plugin in Chaos, or leaves it alone. Right-click to choose the parameters |
 | Name | Click to open the plugin, drag to reorder, Alt+click to remove |
 
-The dashed **+** row adds a plugin.
+The dashed **+** card adds a plugin. With several plugins they sit in columns (2 to 4, depending on the width of the window); drag a card to reorder it, Ctrl+drag to copy it.
 
 ### Chain buttons
 
@@ -285,11 +285,22 @@ Saved chains appear in **FX Chains**. The five round **slots** keep your favouri
 
 Bear icons for the main window and for the Preview, Render and clip actions. Right-click a toolbar, choose *Customize toolbar*, add the script and pick its icon.
 
+### Compact layout
+
+<p align="center"><img src="images/compact.png" alt="The Compact layout" width="480"></p>
+
+For small spaces. Press the square button in the header (or choose *Settings > Layout*) to switch between **Standard** and **Compact**. BeaRender always starts in Standard; the choice is remembered. Everything works the same, with less room:
+
+- The header is slimmer, and the number of selected items sits next to the FX button.
+- The menus have shorter names (Proc, Norm, Res, Var) and the four channel choices are a column on the right when the window is narrow.
+- The plugins are small cards, two or three in a row. The window can be shrunk down to a single row of plugins; drag its bottom edge to see more.
+- The window remembers its size in each layout, so switching back and forth keeps both as you left them.
+
 ### Settings
 
 <p align="center"><img src="images/settings.png" alt="Settings" width="300"></p>
 
-The look first (theme, colour, zoom and font), then the render options (use the new take, snap to markers, gap, keep the level and more), Preview and tooltips.
+The look first (theme, colour, zoom, layout and font), then the render options (use the new take, snap to markers, gap, keep the level and more), Preview and tooltips.
 
 ---
 

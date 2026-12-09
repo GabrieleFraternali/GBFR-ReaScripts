@@ -5,7 +5,7 @@
 function pushTheme()
   local cols = {
     { ImGui.Col_WindowBg, C.bg }, { ImGui.Col_ChildBg, C.panel }, { ImGui.Col_PopupBg, C.popup },
-    { ImGui.Col_Border, (C.edge ~= 0) and C.edge or C.border }, { ImGui.Col_Text, C.text }, { ImGui.Col_TextDisabled, C.dim },
+    { ImGui.Col_Border, (C.edge ~= 0) and C.edge or C.border }, { ImGui.Col_ResizeGrip, 0 }, { ImGui.Col_ResizeGripHovered, 0 }, { ImGui.Col_ResizeGripActive, 0 }, { ImGui.Col_Text, C.text }, { ImGui.Col_TextDisabled, C.dim },
     { ImGui.Col_FrameBg, C.ctrl }, { ImGui.Col_FrameBgHovered, C.hover }, { ImGui.Col_FrameBgActive, C.hover },
     { ImGui.Col_Button, C.ctrl }, { ImGui.Col_ButtonHovered, C.hover }, { ImGui.Col_ButtonActive, C.hover2 },
     { ImGui.Col_SliderGrab, C.line }, { ImGui.Col_SliderGrabActive, C.light },
@@ -24,7 +24,7 @@ function pushTheme()
     { ImGui.StyleVar_PopupRounding, px(14) }, { ImGui.StyleVar_WindowRounding, px(34) },
     { ImGui.StyleVar_ScrollbarSize, px(8) }, { ImGui.StyleVar_ScrollbarRounding, px(4) },
     { ImGui.StyleVar_FrameBorderSize, (C.edge ~= 0) and 1 or 0 }, { ImGui.StyleVar_ChildBorderSize, (C.edge ~= 0) and 1 or 0 },
-    { ImGui.StyleVar_WindowBorderSize, 1 }, { ImGui.StyleVar_PopupBorderSize, 0 },
+    { ImGui.StyleVar_WindowBorderSize, U.isDocked and 1 or 0 }, { ImGui.StyleVar_PopupBorderSize, 0 },
     { ImGui.StyleVar_CellPadding, px(0), px(0) },
     { ImGui.StyleVar_ButtonTextAlign, 0.5, 0.3 },
   }
@@ -136,10 +136,10 @@ function drawTabs()
       ImGui.DrawList_PushClipRect(dl, x - px(14), y - px(16), x + w + px(14), y + h + px(16), true)
       if isOn then
         sprDraw(dl, "tab_on", x, y, w, T)
-        sprLabel(dl, "lbl_tab" .. i, x, y, w, h, T)
+        sprLabel(dl, "lbl_tab" .. i, x, y, w, h, T, (i == 3) and -px(8) or 0)       -- History: the word sits left of the chevron, turning with the tab
       else
         sprDraw(dl, over and "tab_off_h" or "tab_off", x, y, w, T)
-        sprLabel(dl, "lbl_tab" .. i .. (over and "_h" or "_i"), x, y, w, h, T)
+        sprLabel(dl, "lbl_tab" .. i .. (over and "_h" or "_i"), x, y, w, h, T, (i == 3) and -px(8) or 0)
       end
       ImGui.DrawList_PopClipRect(dl)
       if i == 3 then
@@ -274,7 +274,7 @@ function wheelNudge(v, minv, maxv, step, fine)
 end
 
 -- slider: gummy bar. The label sits inside on the left (capitals), the value on the right; the aqua fill shows the amount
-function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, noInput, fillFrac)
+function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, noInput, fillFrac, segs)
   local x, y = ImGui.GetCursorScreenPos(ctx)
   x, y = snap(x), snap(y)
   ImGui.SetCursorScreenPos(ctx, x, y)
@@ -354,9 +354,26 @@ function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, no
       -- (clipped at the exact position of the value): it grows smoothly, no step at the start of a drag
       local fw = math.max(h - t * 2, (w - t * 2) * fr_)
       local edge = x + t + (w - t * 2) * fr_
+      if segs then
+        -- a stepped bar: the green is a real pill that ends exactly at the step (no clipped half pill)
+        sprDraw(dl, "sl_fill", x + t, y + t, math.max(px(10), (w - t * 2) * fr_), { tx = 0, ty = 0, ang = 0, sc = 1, col = fc or C.line })
+      else
       ImGui.DrawList_PushClipRect(dl, x, y - 4, edge, y + h + 4, true)
       sprDraw(dl, "sl_fill", x + t, y + t, fw, { tx = 0, ty = 0, ang = 0, sc = 1, col = fc or C.line })
       ImGui.DrawList_PopClipRect(dl)
+      end
+    end
+  end
+  if segs and not typing then
+    -- a stepped bar: thin cuts divide it into "segs" portions, one for every value
+    local sw_ = math.max(1, snap(px(1.5)))
+    for i = 1, math.min(segs - 1, math.floor(nv + 0.5) - 2) do      -- a cut at every step inside the green (the last step is the rounded end itself)
+      local sx_ = snap(x + t + (w - t * 2) * i / segs)
+      local hh_ = (h - t * 2) / 2 - px(5)                  -- each cut is a small crescent, curved like the ring of the bubble
+      local ang_ = 0.75
+      local r_ = hh_ / math.sin(ang_)
+      ImGui.DrawList_PathArcTo(dl, sx_ - r_, y + h / 2, r_, -ang_, ang_, 8)
+      ImGui.DrawList_PathStroke(dl, (C.track & 0xFFFFFF00) | 0x90, ImGui.DrawFlags_None, sw_)
     end
   end
   if typing then
@@ -532,12 +549,13 @@ end
 local function wordAndTags(dl, lbl, inkW, x, y, w, h, T, str, again)
   local k = px(1)
   local ls = SPRITES[lbl]
-  local tw, gap = tagsWidth(str, again), px(TAG_GAP)
+  local tw, gap = tagsWidth(str, again), px(w < px(260) and TAG_GAP * 0.55 or TAG_GAP)    -- a narrow button: the tags sit closer to the word
   local shift = (gap + tw) / 2
+  local off = px(2)                                        -- and the whole group a little to the right: the word was too near the left edge
   local ox, oy = x + w / 2, y + h / 2
-  sprDraw(dl, lbl, x - shift + (w - ls.ew * k) / 2, y + (h - ls.eh * k) / 2, 0,
+  sprDraw(dl, lbl, x + off - shift + (w - ls.ew * k) / 2, y + (h - ls.eh * k) / 2, 0,
           { tx = T.tx, ty = T.ty, ang = T.ang, sc = T.sc, cx = ox, cy = oy })
-  drawTags(dl, x + (w - inkW - gap - tw) / 2 + inkW + gap, y, h, tw, str, again, T, ox, oy)
+  drawTags(dl, x + off + (w - inkW - gap - tw) / 2 + inkW + gap, y, h, tw, str, again, T, ox, oy)
 end
 
 function pill(label, w, h, accent, style, suffix, sub, again)
@@ -762,10 +780,17 @@ function drawSettings()
   settingsRow("Zoom")
   ImGui.SetNextItemWidth(ctx, fieldW)
   local z = dropdown("##zoom", { { "Auto", "The interface grows with the window width." },
-    { "100 %", "Compact size, for small spaces." }, { "125 %", "Normal size." }, { "150 %", "A bit bigger." },
-    { "200 %", "Bigger." }, { "250 %", "Double size." } },
+    { "75 %", "Compact size, for small spaces." }, { "100 %", "Normal size." }, { "125 %", "A bit bigger." },
+    { "150 %", "Bigger." }, { "200 %", "Double size." } },
     cfg.zoom + 1) - 1
   if z ~= cfg.zoom then cfg.zoom = z; changed = true end
+  -- layout
+  settingsRow("Layout")
+  ImGui.SetNextItemWidth(ctx, fieldW)
+  local lv = dropdown("##layoutset", { { "Standard", "The full window." },
+    { "Compact", "A smaller window for small spaces: bubbles instead of sliders, plugins in two columns, a slim header." } },
+    cfg.layout + 1) - 1
+  if lv ~= cfg.layout then cfg.layout = lv; changed = true end
   -- font
   settingsRow("Font")
   ImGui.SetNextItemWidth(ctx, fieldW)
@@ -780,7 +805,7 @@ function drawSettings()
   ImGui.Dummy(ctx, 0, px(2))
   ImGui.SetCursorPosX(ctx, pad + px(70))
   if textButton("##resetapp", "Reset appearance", px(140), CH) then
-    cfg.theme, cfg.accent, cfg.zoom, cfg.fontName, cfg.sepH = 1, 0x13BD99, 0, "default", 16
+    cfg.theme, cfg.accent, cfg.zoom, cfg.fontName, cfg.sepH = 1, 0x13BD99, 2, "default", 16
     U.fontDirty = true
     changed = true
   end
@@ -840,6 +865,7 @@ function drawSettings()
     if confirm then resetAllSettings(); U.resetT = nil; changed = true else U.resetT = r.time_precise() end
   end
   tipFor("resetall")
+  settingsCaption("GBFR BeaRender  v" .. VERSION)
 
   ImGui.Dummy(ctx, 0, px(8))
   if textButton("##back", "Back", px(80), CH) then U.page = nil end
@@ -851,25 +877,135 @@ end
 -- everything under the header lives in one child window: when the window is too small
 -- (or docked in a short space) the content scrolls instead of being cut
 function drawWindow()
-  local W = ImGui.GetWindowSize(ctx)
+  local W, WH = ImGui.GetWindowSize(ctx)
+  U.compact = (cfg.layout == 1)                      -- the layout is the user's choice (header button or Settings)
+  U.isDocked = ImGui.IsWindowDocked(ctx)
+  U.tileH = snap(px(48))
   drawHeader(W)
   local aw, ah = ImGui.GetContentRegionAvail(ctx)
   ImGui.PushStyleColor(ctx, ImGui.Col_ChildBg, C.bg)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(21), px(0))
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(U.compact and 11 or 11), px(0))      -- slimmer side margins
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_ChildRounding, px(34))
   local vis = ImGui.BeginChild(ctx, "##body" .. (U.page or ""), aw, ah, ImGui.ChildFlags_AlwaysUseWindowPadding)
   ImGui.PopStyleVar(ctx, 2)
   if vis then
     ImGui.SetCursorPosY(ctx, ImGui.GetCursorPosY(ctx) + px(8))      -- room above the tabs: their lift is not cut by the rounded top of the body
-    if U.page == "settings" then drawSettings() else drawBody() end
+    if U.page == "settings" then drawSettings() else
+      drawBody()
+      U.needH = (WH - ah) + ImGui.GetCursorPosY(ctx)      -- the height the whole body needs (used by the compact layout)
+      U.needHL = cfg.layout                    -- ...measured in which layout
+    end
     ImGui.EndChild(ctx)
   end
   ImGui.PopStyleColor(ctx)
   drawVaryPanel()
 end
 
+-- messages that say a render could not start are written in red (and, in a small window, still get their own line)
+function statusIsError(info)
+  local ERR = { "^Reverse needs", "^Reverse only works", "^Variations need", "^Variations: Chaos is", "^No plugin", "^No items selected", "^REAPER's stem", "^The folder mix", "FX chain is off", "is offline", "^Render stopped", "^Could not" }
+  for _, pat in ipairs(ERR) do if (info or ""):find(pat) then return true end end
+  return false
+end
+
+-- compact window: the "items selected" sticker, drawn next to the FX button (the header is too slim for it)
+function itemsChip(x, midY)
+  local nSel = selInfo().n
+  local str = nSel .. (nSel == 1 and " item selected" or " items selected")
+  local dl = ImGui.GetWindowDrawList(ctx)
+  ImGui.PushFont(ctx, U.F.s12)
+  local sw_, sh_ = ImGui.CalcTextSize(ctx, str)
+  local sprite = sprOn()
+  local cw_, ch_ = snap(sw_ + px(sprite and 28 or 24)), snap(px(sprite and 23 or 22))
+  local cx_, cy_ = snap(x), snap(midY - ch_ / 2)
+  ImGui.SetCursorScreenPos(ctx, cx_, cy_)
+  ImGui.InvisibleButton(ctx, "##chip", cw_, ch_)
+  tipFor("chip")
+  if sprite then
+    sprDraw(dl, "chip", cx_, cy_, cw_)
+    ImGui.DrawList_AddText(dl, snap(cx_ + (cw_ - sw_) / 2), textTop(cy_ + ch_ / 2 - px(0.5), sh_), 0x3A2C00FF, str)
+  else
+    local cby = gummy(dl, cx_, cy_, cw_, ch_, snap(ch_ / 2), nSel > 0 and C.chipY or C.ctrl, 0, { sh = snap(px(2)) })
+    ImGui.DrawList_AddText(dl, snap(cx_ + (cw_ - sw_) / 2), textTop(cby + ch_ / 2, sh_), nSel > 0 and C.ink or C.dim, str)
+  end
+  ImGui.PopFont(ctx)
+  return cw_
+end
+
+-- compact window: a slider becomes a "bubble", a ring that fills with the value (drag up / down, right-click or double-click = reset)
+function bubble(id, x, y, d, v, minv, maxv, isInt, txt, col, label, tipId, default, sym, symCol, ask, segs)
+  ImGui.SetCursorScreenPos(ctx, x, y)
+  ImGui.InvisibleButton(ctx, id, d, d)
+  local act, hov = ImGui.IsItemActive(ctx), ImGui.IsItemHovered(ctx)
+  U.bubF = U.bubF or {}
+  if ImGui.IsItemActivated(ctx) then U.bubF[id] = v end
+  if act and U.bubF[id] then
+    local _, dy = ImGui.GetMouseDelta(ctx)
+    U.bubF[id] = math.max(minv, math.min(maxv, U.bubF[id] - dy * (maxv - minv) / px(150)))
+    v = isInt and math.floor(U.bubF[id] + 0.5) or math.floor(U.bubF[id] * 100 + 0.5) / 100
+  end
+  if hov and ImGui.IsMouseDoubleClicked(ctx, ImGui.MouseButton_Left) then v = default end
+  if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Right) then v = default end
+  tipFor(tipId)
+  local dl = ImGui.GetWindowDrawList(ctx)
+  local cx, cy = x + d / 2, y + d / 2
+  local t = math.max(3, snap(px(7)))
+  local rad = d / 2 - t / 2
+  local light = THEMES[cfg.theme] and THEMES[cfg.theme].light
+  ImGui.DrawList_AddCircleFilled(dl, cx, cy, d / 2, light and 0xFFFFFF22 or 0x00000040, 40)
+  if segs then
+    -- a stepped ring: "segs" portions, one for every value; the lit ones are as many as the value
+    ImGui.DrawList_AddCircle(dl, cx, cy, rad, C.track, 40, t)
+    local nl_ = math.max(0, math.floor(v + 0.5) - 1)      -- the first value (x1) is an empty ring
+    if nl_ > 0 then                                  -- one smooth arc, as long as the value
+      ImGui.DrawList_PathArcTo(dl, cx, cy, rad, -math.pi / 2, -math.pi / 2 + math.pi * 2 * nl_ / segs, 48)
+      ImGui.DrawList_PathStroke(dl, col or C.line, ImGui.DrawFlags_None, t)
+    end
+    local nw_ = math.max(1.5, px(1.6))               -- thin radial notches mark the steps (also at the top when the ring is full)
+    for k = 1, math.min(nl_, segs) do
+      local an_ = -math.pi / 2 + math.pi * 2 * k / segs
+      local ca_, sa_ = math.cos(an_), math.sin(an_)
+      ImGui.DrawList_AddLine(dl, cx + ca_ * (rad - t / 2 - 0.5), cy + sa_ * (rad - t / 2 - 0.5), cx + ca_ * (rad + t / 2 + 0.5), cy + sa_ * (rad + t / 2 + 0.5), (C.track & 0xFFFFFF00) | 0xB0, nw_)
+    end
+  else
+  ImGui.DrawList_AddCircle(dl, cx, cy, rad, light and 0xD5DAD8FF or C.track, 40, t)      -- Light: a pale track, so the fill stands out
+  local frac = math.max(0, math.min(1, (v - minv) / (maxv - minv)))
+  if frac > 0.004 then
+    if light then                                          -- Light: the fill has a dark edge, like the other gummy shapes
+      ImGui.DrawList_PathArcTo(dl, cx, cy, rad, -math.pi / 2, -math.pi / 2 + math.pi * 2 * frac, 48)
+      ImGui.DrawList_PathStroke(dl, C.ink, ImGui.DrawFlags_None, t + math.max(2, snap(px(2))))
+    end
+    ImGui.DrawList_PathArcTo(dl, cx, cy, rad, -math.pi / 2, -math.pi / 2 + math.pi * 2 * frac, 48)
+    ImGui.DrawList_PathStroke(dl, col or C.line, ImGui.DrawFlags_None, t)
+  end
+  end
+  if ask then                                              -- Variations on but Chaos at zero: orange outline that breathes, like the bar
+    local alpha = math.floor(150 + 105 * math.sin(r.time_precise() * 5))
+    ImGui.DrawList_AddCircle(dl, cx, cy, d / 2 - px(1), (C.warnH & 0xFFFFFF00) | alpha, 40, math.max(2, px(2)))   -- inside the bubble: it never reaches the names around it
+  end
+  ImGui.PushFont(ctx, U.F.s14)
+  local tc = ask and C.warnH or (light and C.ink or C.white)
+  local tw, th = ImGui.CalcTextSize(ctx, txt)
+  ImGui.DrawList_AddText(dl, math.floor(cx - tw / 2 + 0.5), textTop(cy, th), tc, txt)
+  ImGui.PopFont(ctx)
+  ImGui.PushFont(ctx, U.F.s12)
+  local lw, lh = ImGui.CalcTextSize(ctx, label)
+  local iw = sym and snap(px(15)) or 0                      -- room for the Repeat / Chaos symbol after the name
+  local lx = math.floor(cx - (lw + iw) / 2 + 0.5)
+  local ly = y + d + snap(px(2))
+  ImGui.DrawList_AddText(dl, lx, ly, C.text, label)
+  if sym then
+    local icx, icy = math.floor(lx + lw + px(10) + 0.5), ly + lh / 2
+    sliderSymbol(function(dx, dy, c)
+      if sym == "rep" then drawRepeatIcon(dl, icx + dx, icy + dy + px(1), px(4.5), c) else drawVaryIcon(dl, icx + dx, icy + dy, c) end
+    end, symCol or (light and C.ink or C.white))
+  end
+  ImGui.PopFont(ctx)
+  return v
+end
+
 function drawBody()
-  local pad = px(21)
+  local pad = px(11)                  -- the same as the padding of the body child in drawWindow
   local W = ImGui.GetContentRegionAvail(ctx) + pad * 2
   local cw = W - pad * 2
   local SH = snap(px(3))                                  -- hard shadow of the gummy shapes
@@ -880,8 +1016,19 @@ function drawBody()
   -- the list grows with the window height; the controls below keep their size
   local below = U.belowH or px(400)
   local _, availH = ImGui.GetContentRegionAvail(ctx)
-  local listH = math.max(px(52 * LIST_K) * 2 - px(2) + CH + px(4), availH - below)     -- never less than two rows: the controls below keep their size
-  if os.getenv("BR_DEBUG") then io.stderr:write(string.format("listH=%s availH=%s below=%s\n", listH, availH, below)) end
+  local minListH = px(52 * LIST_K) * (U.compact and 1.5 or 2) - px(2) + CH + px(4)
+  local listH = math.max(minListH, availH - below)     -- never less than two rows: the controls below keep their size
+  if U.tab == 1 then
+    -- the list is only as tall as its cards need (they are in columns), the extra height stays below the controls
+    local rk = U.compact and 0.8 or LIST_K                              -- card scale of the list
+    local rowsN = fxCount() // (U.fxCols or 2) + 1                      -- the "+" card takes the next place of the grid
+    local need = px(52 * rk) * rowsN + px(12) + CH + px(4)
+    U.minListH = px(52 * rk) + px(12) + CH + px(4)       -- the shortest list: one row of cards; the list has the bar as soon as the plugins do not fit
+    listH = math.max(U.minListH, availH - below)          -- the list takes the height of the window: drag the window down to see more plugins
+  end
+  U.curListH = listH
+  U.curListHL = cfg.layout
+  U.slack = U.belowH and (availH - below - minListH) or nil   -- how much shorter the window could be
 
   if U.tab == 1 then
     ImGui.SetCursorPosX(ctx, pad)
@@ -953,12 +1100,15 @@ function drawBody()
       if textButton("##fxwin", "FX window", rbw, CH) then openChain() end
       tipFor("chain")
     end
+    if U.compact then
+      itemsChip(rowX + fxw + snap(px(10)), rowY + CH / 2)       -- a small window shows no status text at all
+    end
   elseif U.tab == 2 then
     drawChains(cw, listH)
   end
 
   local controlsTop = ImGui.GetCursorPosY(ctx)
-  if U.tab == 1 and TOOLS_Y then ImGui.SetCursorPosY(ctx, TOOLS_Y + CH + px(16)) else ImGui.Dummy(ctx, 0, px(4)) end
+  if U.tab == 1 and TOOLS_Y then ImGui.SetCursorPosY(ctx, TOOLS_Y + CH + px(U.compact and 6 or 16)) else ImGui.Dummy(ctx, 0, px(4)) end
 
   -- fade slider on a 0..1000 scale: Off and Auto each get a wide zone (about 10 % of the width),
   -- the milliseconds (1..500) the rest, so Off / Auto can be reached by dragging
@@ -991,6 +1141,42 @@ function drawBody()
     return nv
   end
 
+  if U.compact then
+    -- small window: the four sliders become bubbles on the left (two by two), the tiles go to their right
+    local yb = ImGui.GetCursorPosY(ctx)
+    ImGui.SetCursorPos(ctx, pad, yb)
+    local sx, sy = ImGui.GetCursorScreenPos(ctx)
+    sx, sy = snap(sx), snap(sy)
+    local d = snap(px(58))
+    local rowB = d + snap(px(20))
+    local gT = snap(px(5))
+    U.chW = snap(px(48))
+    -- a wide window: the tiles in three columns (two rows) with the channel strip under them, as in the normal window;
+    -- a narrow one: two columns of tiles (three rows) and the channels as a column on the right
+    U.bubW = 2 * (d + snap(px(16)))
+    U.bubH = rowB * 2
+    U.nc = ((cw - U.bubW - snap(px(10)) - 3 * gT) / 3 >= px(175)) and 3 or 2
+    sy = sy + snap(math.max(0, (3 * (U.tileH + gT) - gT - U.bubH) / 2))     -- centred against the rows of tiles
+    local cell = U.bubW / 2
+    local function bx(k) return snap(sx + cell * k + (cell - d) / 2) end
+    local BX, BY = {}, {}
+    for k = 0, 3 do BX[k], BY[k] = bx(k % 2), sy + (k // 2) * rowB end
+    cfg.handle = bubble("##bh", BX[0], BY[0], d, cfg.handle, 0, 5, false, string.format("%.1fs", cfg.handle), nil, "Handles", "handles", 1.0)
+    cfg.tail = bubble("##bt", BX[1], BY[1], d, cfg.tail, 0, 20, false,
+      (cfg.tail <= 0.0001) and "Auto" or string.format("%.1fs", cfg.tail), nil, "Tail", "tail", 0)
+    local tb = cfg.times
+    cfg.times = bubble("##br", BX[2], BY[2], d, cfg.times, 1, 20, true, "x" .. math.floor(cfg.times), nil, "Repeat", "repeat_", 1, "rep")
+    if cfg.times ~= tb then
+      local n = math.floor(cfg.times)
+      status = (n <= 1) and "Repeat off: FX run once" or ("Repeat x" .. n .. ": FX run " .. n .. " times in a row")
+    end
+    local dim = not chaosHasEffect()
+    local ask = math.floor(cfg.variN) > 0 and cfg.vary <= 0
+    cfg.vary = bubble("##bv", BX[3], BY[3], d, cfg.vary, 0, 100, true,
+      (cfg.vary == 0) and (ask and "Raise" or "OFF") or string.format("%d%%", cfg.vary),
+      dim and 0x6B7270FF or heatColor(cfg.vary / 100), "Chaos", "vary", 0, "vary", dim and 0xA9AFAEFF or nil, ask)
+    ImGui.SetCursorPos(ctx, pad, yb)
+  else
   -- four sliders in two columns: Handles | Tail, Repeat | Chaos
   local gapC = snap(px(14))
   local half = math.floor((cw - gapC) / 2)
@@ -1073,17 +1259,33 @@ function drawBody()
   end, 0)
   ImGui.SetCursorPos(ctx, pad, y0 + 2 * stepY - px(6))
   ImGui.Dummy(ctx, 0, 0)
+  end
 
   -- six dropdown tiles, three per row: Process | Mode | Variations, Name | Normalize | Result
-  local gapT = snap(px(12))
+  local gapT = snap(px(U.compact and 5 or 12))     -- small window: tighter rows
   local third = math.floor((cw - gapT * 2) / 3)
+  local RX = 0
+  local NC = (U.compact and U.nc) or 2
+  local NR = 3
+  if U.compact then
+    RX = U.bubW + snap(px(10))
+    if NC == 3 then third = math.min(snap(px(250)), math.floor((cw - RX - gapT * 2) / 3))
+    else third = math.min(snap(px(250)), math.floor((cw - RX - U.chW - gapT * 2) / 2)) end
+  end
   U.colW = third
+  if U.compact then      -- the widest window: the menus are at their widest (250 px) and reach the right edge, like the buttons and Render
+    U.maxWpx = RX + 3 * snap(px(250)) + 2 * gapT + 2 * pad + 2 * px(7)
+  end
+  local fullLbl = (not U.compact) or third >= snap(px(150))      -- a small window: the short names only when the tiles are narrow
   local y1 = ImGui.GetCursorPosY(ctx)
-  local tileH = snap(px(48))
+  local tileH = U.tileH or snap(px(48))
   local stepT = tileH + gapT
-  local function at3(c, row) ImGui.SetCursorPos(ctx, pad + c * (third + gapT), y1 + row * stepT) end
+  local function at3(c, row)
+    if U.compact and NC == 2 then c, row = (row * 3 + c) % 2, (row * 3 + c) // 2 end      -- two columns, three rows
+    ImGui.SetCursorPos(ctx, pad + RX + c * (third + gapT), y1 + row * stepT)
+  end
   at3(0, 0)
-  cfg.proc = labelled("Process", "process", function(l)
+  cfg.proc = labelled(fullLbl and "Process" or "Proc", "process", function(l)
     local k = dropdown("##proc", {
       { "Clip by clip", "Each item is rendered on its own. With a folder item selected, only its child clips are rendered, not the folder.", "Clip" },
       { "Folder", "Mixes the selected folder item down first, then renders that mix on a new track.", "Folder" },
@@ -1110,11 +1312,11 @@ function drawBody()
     return dropdown("##naming", NAME_OPTS, math.min(cfg.nameMode, #NAME_OPTS), l)
   end, 1)
   at3(1, 1)
-  cfg.norm = labelled("Normalize", "norm", function(l)
+  cfg.norm = labelled(fullLbl and "Normalize" or "Norm", "norm", function(l)
     return dropdown("##norm", NORM_OPTS, math.min(cfg.norm, #NORM_OPTS), l)
   end, 1)
   at3(2, 1)
-  cfg.out = labelled("Result", "outmode", function(l)
+  cfg.out = labelled(fullLbl and "Result" or "Res", "outmode", function(l)
     if cfg.proc == 3 then                         -- Folder: the result is always on the new track made by the mixdown
       local k = dropdown("##outmode", { OUT_OPTS[3], OUT_OPTS[4] }, (cfg.out == 4) and 2 or 1, l)
       return (k == 2) and 4 or 3
@@ -1128,26 +1330,71 @@ function drawBody()
     end
     return order[dropdown("##outmode", list, cur, l)]
   end, 2)
-  ImGui.SetCursorPos(ctx, pad, y1 + 2 * stepT - snap(px(2)))
+  ImGui.SetCursorPos(ctx, pad, y1 + (U.compact and math.max(U.bubH, NR * stepT) or 2 * stepT) - snap(px(2)))
+  if U.compact and NC == 2 then
+    -- small window: the channels become a column of four buttons, to the right of the tiles
+    ImGui.SetCursorPos(ctx, pad + RX + NC * (third + gapT), y1)
+    local x0, y0 = ImGui.GetCursorScreenPos(ctx)
+    x0, y0 = snap(x0), snap(y0)
+    local H = NR * stepT - gapT
+    local dl = ImGui.GetWindowDrawList(ctx)
+    if sprOn() and SPRITES["tile"] then
+      -- the same picture as the tiles, turned a quarter: the shadow falls to the right
+      local ccx, ccy = x0 + U.chW / 2, y0 + H / 2
+      local eh = SPRITES["tile"].eh * px(1)
+      sprDraw(dl, "tile", ccx - H / 2, ccy - eh / 2, H, { tx = 0, ty = 0, ang = -math.pi / 2, sc = 1, cx = ccx, cy = ccy })
+    else
+      gummy(dl, x0, y0, U.chW, H, snap(px(20)), C.paper, 0)
+    end
+    local cur = math.max(1, math.min(#CH_OPTS, cfg.chMode or 1))
+    local res = cur
+    -- four round cards, evenly spaced in the column and a little smaller than the column is wide
+    local dD = math.min(snap(px(30)), U.chW - snap(px(14)))
+    local mY = snap(px(8))
+    local slotH = (H - mY * 2) / 4
+    for i, lab in ipairs(CH_OPTS) do
+      local bx_ = snap(x0 + (U.chW - dD) / 2)
+      local by = snap(y0 + mY + (i - 1) * slotH + (slotH - dD) / 2)
+      ImGui.SetCursorScreenPos(ctx, bx_, by)
+      if ImGui.InvisibleButton(ctx, "##chmode" .. i, dD, dD) then res = i end
+      if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Right) then res = 1 end
+      tipFor("channels")
+      local over = ImGui.IsItemHovered(ctx)
+      if i == cur then
+        gummy(dl, bx_, by, dD, dD, snap(dD / 2), over and C.light or C.line, 0, { sh = 0, line = math.max(1, snap(px(1.5))) })
+      elseif over then
+        ImGui.DrawList_AddRectFilled(dl, bx_, by, bx_ + dD, by + dD, C.paperH, snap(dD / 2))
+      end
+      boxText(dl, bx_, by, dD, dD, (i == cur) and C.inkT or C.paperT, ({ "ST", "DM", "L", "R" })[i], U.F.s15)
+    end
+    if res ~= cur then
+      cfg.chMode = res
+      saveCfg()
+      status = "Channels: " .. CH_OPTS[res]
+    end
+    ImGui.SetCursorPos(ctx, pad, y1 + math.max(U.bubH, NR * stepT) - snap(px(2)))
+  end
   -- Channels strip under the tiles: Stereo | DownMix | Mono L | Mono R
   -- same tile, border and medal as the drop-downs; the chosen option is a small card, like the lists
-  do
+  if (not U.compact) or NC == 3 then
+    if U.compact then ImGui.SetCursorPos(ctx, pad + RX, y1 + 2 * stepT) end     -- wide: the strip sits under the three columns of tiles
     local x0, y0 = ImGui.GetCursorScreenPos(ctx)
     x0, y0 = snap(x0), snap(y0)
     local h = tileH
+    local scw = (U.compact and NC == 3) and (third * 3 + gapT * 2) or cw
     local dl = ImGui.GetWindowDrawList(ctx)
     local cur = math.max(1, math.min(#CH_OPTS, cfg.chMode or 1))
     local res = cur
     if sprOn() and SPRITES["tile"] then
-      sprDraw(dl, "tile", x0, y0, cw, { tx = 0, ty = 0, ang = 0, sc = 1 })
+      sprDraw(dl, "tile", x0, y0, scw, { tx = 0, ty = 0, ang = 0, sc = 1 })
     else
-      gummy(dl, x0, y0, cw, h, snap(px(24)), C.paper, 0)
+      gummy(dl, x0, y0, scw, h, snap(px(24)), C.paper, 0)
     end
     -- the four options share the whole tile
     local sx0 = snap(x0 + px(12))
-    local sx1 = snap(x0 + cw - px(12))
+    local sx1 = snap(x0 + scw - px(12))
     local sw = (sx1 - sx0) / #CH_OPTS
-    local cardH = snap(px(32))
+    local cardH = math.min(snap(px(32)), h - snap(px(6)))
     local cy0 = snap(y0 + (h - cardH) / 2)
     for i, lab in ipairs(CH_OPTS) do
       local a = snap(sx0 + (i - 1) * sw)
@@ -1170,8 +1417,9 @@ function drawBody()
       saveCfg()
       status = "Channels: " .. CH_OPTS[res]
     end
-    ImGui.SetCursorScreenPos(ctx, x0, y0 + h + snap(px(10)))
+    ImGui.SetCursorScreenPos(ctx, x0, y0 + h + snap(px(U.compact and 4 or 10)))
   end
+  if U.compact and NC == 3 then ImGui.SetCursorPos(ctx, pad, y1 + math.max(U.bubH, NR * stepT) - snap(px(2))) end
   ImGui.Dummy(ctx, 0, 0)
 
   -- Preview and Render: two equal pills
@@ -1222,11 +1470,12 @@ function drawBody()
     guideBox(dl, rx, ry, rdW, bh)
     guideCaps(dl, tx, textTop(ry + bh / 2, th), lw_, th)
   end
-  ImGui.SetCursorScreenPos(ctx, pbx, pby + ph + snap(px(12)))
+  ImGui.SetCursorScreenPos(ctx, pbx, pby + ph + snap(px(U.compact and 8 or 12)))      -- room under Render
   ImGui.Dummy(ctx, 0, 0)
 
   -- under the controls, on one line: expected length on the left, the hint / status on the right
-  do
+  -- (a small window skips the line, unless there is a message to read)
+  if not U.compact then
     local dl = ImGui.GetWindowDrawList(ctx)
     local x0, y0 = ImGui.GetCursorScreenPos(ctx)
     x0, y0 = snap(x0), snap(y0)

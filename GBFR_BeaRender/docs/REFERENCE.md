@@ -4,7 +4,7 @@ This is the long version. For a quick visual introduction see the [README](../RE
 
 Offline FX rendering for REAPER. Select the items, build a plugin chain, press **RENDER**: every item gets a new take (or a new item, or a new track) with the chain printed into it. Handles, tails, normalize, repeat, channel modes and Variations are built in.
 
-Version 1.1.10 · by GBFR
+Version 1.1.11 · by GBFR
 
 <p align="center"><img src="../images/screenshot.png" alt="GBFR BeaRender" width="360"></p>
 
@@ -74,6 +74,10 @@ Pressing **Cancel** in REAPER's render window (then OK on REAPER's message) stop
 - *Chaos*: with Repeat above 1, pass 1 uses your settings and every later pass moves the parameters a bit around them; with Variations every pass is moved. With Repeat x1 and no Variations the slider is grey (no effect on Render, it still sets the dice amount). The plugins go back to your settings at the end. The zigzag symbol on each plugin row switches Chaos on or off for that plugin. **Right-click the zigzag symbol** (or the dice) to choose which parameters of that plugin move: a panel lists them with a search box. The choice belongs to each plugin instance and is saved with chains, slots and history.
 
 **Item volume.** In Clip by clip / Normal mode, the item volume is the input level of the chain, as in Preview. After the render the item goes back to 0 dB.
+
+**Layouts.** *Standard* is the full window. *Compact* is made for small spaces: smaller header, the controls in fewer rows, shorter names on the tiles. Switch with the square button in the header or in Settings > Layout. The window remembers its size in each layout. The plugins sit in 2 to 4 columns, depending on the width.
+
+**Dock.** Right-click the header and choose Dock or Undock, or drag the header onto a REAPER dock.
 
 **Small window.** Everything under the title scrolls when the window (or the docker) is too small, in every tab and in Settings.
 

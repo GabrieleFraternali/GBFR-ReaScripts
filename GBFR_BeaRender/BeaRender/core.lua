@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.1.10"
+VERSION = "1.1.11"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 
@@ -44,7 +44,9 @@ cfg = {
   keepCut  = getNum("keepCut", 0),  -- 1 = the item keeps its cut length; handles and tail stay hidden in the new take
   theme    = getNum("theme", 1),    -- 1 Midnight, 2 Dark, 3 Light
   accent   = getNum("accent", 0x13BD99), -- accent colour 0xRRGGBB
-  zoom     = getNum("zoom", 0),     -- 0 auto (from width and height), 1..5 = 100/125/150/200/250 %
+  layout   = getNum("layout", 0),   -- 0 standard window, 1 compact window
+  sz0w = getNum("sz0w", 0), sz0h = getNum("sz0h", 0), sz1w = getNum("sz1w", 0), sz1h = getNum("sz1h", 0),   -- last floating size of each layout (at 100 % zoom)
+  zoom     = getNum("zoom", 2),     -- 0 auto (from width and height), 1..5 = 75/100/125/150/200 % (100 % to start with)
   sepH     = getNum("sepH", 16),    -- separator height (logical px)
   times  = getNum("times", 1),  -- how many times to repeat the render
   resGap = getNum("resGap", 0.5), -- space between results placed in a row (Item right, At edit cursor), seconds
@@ -66,7 +68,7 @@ cfg = {
 
 -- factory values (Settings > Reset all settings)
 CFG_DEFAULT = { handle = 1.0, tail = 0.0, mode = 1, proc = 1, use = 1, cleanSrc = 1, matchLvl = 1, keepCut = 0, theme = 1, accent = 0x13BD99,
-  zoom = 0, sepH = 16, times = 1, variN = 0, resGap = 0.5, snapMk = 1, vary = 0, norm = 1, nameMode = 1, fadeIn = -1, fadeOut = -1, out = 2, chMode = 1, pvRow = 1, tips = 1, pics = 1,
+  zoom = 2, layout = 0, sepH = 16, times = 1, variN = 0, resGap = 0.5, snapMk = 1, vary = 0, norm = 1, nameMode = 1, fadeIn = -1, fadeOut = -1, out = 2, chMode = 1, pvRow = 1, tips = 1, pics = 1,
   fontName = "default" }
 
 -- can Chaos change a render? It needs a second pass (Repeat) or Variations.

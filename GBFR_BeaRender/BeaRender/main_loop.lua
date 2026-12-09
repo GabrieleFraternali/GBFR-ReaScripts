@@ -174,13 +174,38 @@ function loop()
   local nc, nv = pushTheme()
   ImGui.PushFont(ctx, U.F.normal)
   if U.dockReq ~= nil then ImGui.SetNextWindowDockID(ctx, U.dockReq) U.dockReq = nil end
+  if U.lastLayout ~= cfg.layout then          -- the layout was switched: the window gets the last size it had in that layout
+    if U.lastLayout ~= nil and not U.lastDocked then
+      local sw, sh = cfg["sz" .. cfg.layout .. "w"], cfg["sz" .. cfg.layout .. "h"]
+      if sw and sh and sw > 0 and sh > 0 and sh * U.S < 5000 then U.resizeTo = { sw * U.S, sh * U.S } end
+    end
+    U.lastLayout = cfg.layout
+  end
   if U.resizeTo then
     ImGui.SetNextWindowSize(ctx, U.resizeTo[1], U.resizeTo[2])
     U.resizeTo = nil
   else
     ImGui.SetNextWindowSize(ctx, 560, 710, ImGui.Cond_FirstUseEver)
   end
-  ImGui.SetNextWindowSizeConstraints(ctx, px(520), px(687), 10000, 10000)
+  -- the window is never taller than REAPER's own window: a runaway height (it was seen once, during a ReaPack sync) heals by itself
+  local maxH = 10000
+  do
+    local okv, vh = pcall(function()
+      local vp = ImGui.GetMainViewport(ctx)
+      local _, h_ = ImGui.Viewport_GetWorkSize(vp)
+      return h_
+    end)
+    if okv and type(vh) == "number" and vh > 300 then maxH = math.max(vh, px(900)) end
+  end
+  do
+    -- the height can shrink to what the content needs with a one-row list; docked, or on the Settings page, no limit
+    local minH = (not U.page and not U.isDocked and U.needH and U.needHL == cfg.layout and U.curListHL == cfg.layout and U.curListH and U.minListH) and (U.needH - U.curListH + U.minListH) or px(cfg.layout == 1 and 300 or 560)
+  if cfg.layout == 1 then
+    ImGui.SetNextWindowSizeConstraints(ctx, px(540), math.min(minH, maxH), math.max(px(540), U.maxWpx or px(900)), maxH)      -- width: from 540 px to where the menus are at their widest; the height from a one-row list upwards (the list grows with it)
+  else
+    ImGui.SetNextWindowSizeConstraints(ctx, px(520), math.min(minH, maxH), 10000, maxH)
+  end
+  end
   local flags = ImGui.WindowFlags_NoTitleBar | ImGui.WindowFlags_NoScrollbar
               | ImGui.WindowFlags_NoScrollWithMouse | ImGui.WindowFlags_NoCollapse
   local visible, open = ImGui.Begin(ctx, TITLE, true, flags)
@@ -188,15 +213,31 @@ function loop()
     if not ImGui.IsWindowDocked(ctx) then
       local wx, wy = ImGui.GetWindowPos(ctx)
       local ww, wh = ImGui.GetWindowSize(ctx)
+      wx, wy = math.floor(wx + 0.5), math.floor(wy + 0.5)      -- whole pixels: a sharp edge, no soft halo
+      ww, wh = math.floor(ww + 0.5), math.floor(wh + 0.5)
       -- Lab frame: 3 px ink outline, 34 px corners
-      local t3 = math.max(2, math.floor(px(3) + 0.5))
+      local t3 = math.max(2, math.floor(px(4) + 0.5))      -- a little thicker, so it holds on a pale window
       ImGui.DrawList_AddRect(ImGui.GetForegroundDrawList(ctx), wx + t3 / 2, wy + t3 / 2, wx + ww - t3 / 2, wy + wh - t3 / 2,
-                             C.ink, px(34), ImGui.DrawFlags_None, t3)
+                             C.ink, px(34) - t3 / 2, ImGui.DrawFlags_None, t3)      -- same centre as the window corner: no sliver of window colour outside the black
     end
     if ImGui.IsWindowHovered(ctx, ImGui.HoveredFlags_ChildWindows) and ImGui.IsMouseClicked(ctx, 0) then
       ensureHolderOnline()
     end
     drawWindow()
+    do                                          -- remember the floating size of this layout (once the mouse is released)
+      local docked_ = ImGui.IsWindowDocked(ctx)
+      if U.lastDocked and not docked_ then      -- just undocked: back to the last floating size of this layout
+        local sw, sh = cfg["sz" .. cfg.layout .. "w"], cfg["sz" .. cfg.layout .. "h"]
+        if sw and sh and sw > 0 and sh > 0 and sh * U.S < 5000 then U.resizeTo = { sw * U.S, sh * U.S } end
+      end
+      U.lastDocked = docked_
+      if not docked_ and not U.resizeTo and not ImGui.IsMouseDown(ctx, 0) then
+        local w_, h_ = ImGui.GetWindowSize(ctx)
+        local kw, kh = "sz" .. U.lastLayout .. "w", "sz" .. U.lastLayout .. "h"      -- the layout at the start of the frame (the button may just have switched cfg.layout)
+        local nw, nh = math.floor(w_ / U.S + 0.5), math.floor(h_ / U.S + 0.5)
+        if cfg[kw] ~= nw or cfg[kh] ~= nh then cfg[kw], cfg[kh] = nw, nh; saveCfg() end
+      end
+    end
     drawDragGhost()
     drawSparks()
     springPrune()
@@ -204,7 +245,7 @@ function loop()
     shortcuts()
     -- scale step from the window width (the list takes any extra height)
     local W, H = ImGui.GetWindowSize(ctx)
-    local want = math.min(W / BASE_W, H / BASE_H)
+    local want = (cfg.layout == 1) and (W / BASE_W) or math.min(W / BASE_W, H / BASE_H)
     local si = 1
     for k, sc in ipairs(STEPS) do if want >= sc then si = k end end
     if cfg.zoom >= 1 and cfg.zoom <= #STEPS then si = cfg.zoom end
@@ -216,6 +257,15 @@ function loop()
         U.resizeTo = { w_ * k, h_ * k }
       end
       U.si, U.S, U.F = si, STEPS[si], styles(STEPS[si])
+    end
+    -- docked and narrower than the layout needs: everything shrinks to fit (down to half size), so nothing is cut or overlaps
+    do
+      local want_ = STEPS[si]
+      if ImGui.IsWindowDocked(ctx) then
+        local fit = W / ((cfg.layout == 1) and 540 or 520)
+        if fit < want_ then want_ = math.max(0.5, math.floor(fit * 20) / 20) end
+      end
+      if math.abs(want_ - U.S) > 0.001 then U.S, U.F = want_, styles(want_) end
     end
     ImGui.End(ctx)
   end

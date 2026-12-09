@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.10
+-- @version 1.1.11
 -- @changelog
+--   1.1.11 New Compact layout for small spaces (Settings > Layout, or the square button in the header). Plugins in columns, the window remembers its size in each layout, Dock and Undock with a right-click on the header, sharper window frame, clearer knobs in the Light theme
 --   1.1.10 Two new scripts for global shortcuts: Listen Next Variation and Listen Previous Variation
 --   1.1.9 Cancel during a folder mix now says Render cancelled instead of an error
 --   1.1.8 Cancel in REAPER's render window now stops the whole job and leaves the project as it was
@@ -57,7 +58,7 @@
 --   - RENDER (Enter): one new take per item. Repeat renders N times keeping first and last take.
 --     Variations makes N different renders from the original, each with its own Chaos.
 --   - Clip by clip / Folder, Normal / Reverse + tail, Handles, Tail.
---   - Dock / Undock from the header. Widen the window to scale the interface.
+--   - Dock / Undock: right-click the header, or drag the header onto a dock. Standard or Compact layout (Settings). Widen the window to scale the interface.
 --   - Custom logo: a square PNG named "GBFR_BeaRender_logo.png" next to this script.
 --   Helper scripts for global shortcuts: Preview, Render, Next Clip, Previous Clip,
 --   Listen Next Variation, Listen Previous Variation.

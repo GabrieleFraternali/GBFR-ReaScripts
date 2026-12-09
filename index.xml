@@ -4,8 +4,8 @@
   <category name="Rendering">
     <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR_BeaRender">
       <metadata><description><![CDATA[Offline FX rendering for REAPER: select items, build a plugin chain, press RENDER and every item gets a new take with the chain printed into it. Requires ReaImGui.]]></description></metadata>
-      <version name="1.1.10" author="GBFR" time="2026-12-08T21:20:38Z">
-        <changelog><![CDATA[1.1.10 Two new scripts for global shortcuts: Listen Next Variation and Listen Previous Variation]]></changelog>
+      <version name="1.1.11" author="GBFR" time="2026-12-09T19:38:32Z">
+        <changelog><![CDATA[1.1.11 New Compact layout for small spaces (Settings > Layout, or the square button in the header). Plugins in columns, the window remembers its size in each layout, Dock and Undock with a right-click on the header, sharper window frame, clearer knobs in the Light theme]]></changelog>
         <source main="main" file="GBFR_BeaRender.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender.lua</source>
         <source main="main" file="GBFR_BeaRender - Preview.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Preview.lua</source>
         <source main="main" file="GBFR_BeaRender - Render.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Render.lua</source>

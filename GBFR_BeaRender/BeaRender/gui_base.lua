@@ -77,7 +77,7 @@ function applyTheme()
   C.bypass  = A(T.light and 0xD4A21E or 0xE8C14A)
   C.bypassH = A(T.light and 0xE0B23A or 0xF2D26B)
   C.fade    = A(T.panel, 0xB0)
-  C.edge    = T.light and A(0xA6A6A6) or 0   -- outline of fields/buttons (Light theme only)
+  C.edge    = T.light and A(0x1A2B28) or 0   -- outline of fields/buttons (Light theme only): dark, like the ink
   C.ghost   = A(T.tabOn, 0xD8)
   -- gummy look: dark ink outlines + hard shadow, paper-white stickers, aqua for the active things
   C.ink     = A(T.light and 0x1A2B28 or 0x04120F)
@@ -251,7 +251,7 @@ FONT = FONT_CHOICES[fontIndex()][2]
 FM = readFontMetrics(FONT_CHOICES[fontIndex()][4])
 FS = 13  -- base text size (fixed)
 
-STEPS = { 0.7, 1.0, 1.25, 1.5, 2.0 }       -- 100 % (compact), 125 % (the former 100 %), 150 %, 200 %, 250 %
+STEPS = { 0.75, 1.0, 1.25, 1.5, 2.0 }      -- shown as 75 % (compact), 100 % (the normal size), 125 %, 150 %, 200 %; the saved numbers 1..5 are the same as before
 -- ReaImGui 0.10: a font is created once (regular + bold) and drawn at any size given to
 -- PushFont, rasterised exactly at that size. A text style = font + size in px.
 -- faces are created once per family and kept (never detached): switching back to a font
@@ -297,9 +297,10 @@ SB = { drag = nil, has = {}, stack = {} }
 -- room to leave on the right of the rows while the list in front of us scrolls (the bar sits there)
 function sbRoom()
   local id = SB.stack[#SB.stack]
-  return (id and SB.has[id]) and snap(px(8)) or 0
+  return (id and SB.has[id]) and snap(px(15)) or 0          -- only while the bar is there: otherwise the rows reach the same distance from the edge as on the left
 end
 local function drawScrollbar(id)
+  if type(id) == "string" and id:sub(1, 6) == "##body" then SB.has[id] = false; return end   -- the whole body never shows a bar (it still scrolls with the wheel)
   local smax = ImGui.GetScrollMaxY(ctx)
   SB.has[id] = (smax and smax > 0.5) or false
   if not smax or smax <= 0.5 then return end
@@ -308,7 +309,8 @@ local function drawScrollbar(id)
   local ww, wh = ImGui.GetWindowSize(ctx)
   local dl = ImGui.GetWindowDrawList(ctx)
   local tw = snap(px(5))
-  local x = wx + ww - snap(px(9))
+  local padX = ImGui.GetCursorStartPos(ctx)
+  local x = wx + ww - snap(px(10))                      -- the bar sits at the right; the rows end well before it (15 px of room)
   local top, bot = wy + snap(px(10)), wy + wh - snap(px(10))
   local trackH = bot - top
   if trackH < px(20) then return end
@@ -802,6 +804,7 @@ function textButton(id, label, w, h, style, font, round)
   local fill, fg
   if style == "accent" then fill, fg = over and C.light or C.line, C.inkT
   elseif style == "warn" then fill, fg = over and C.warnH or C.warn, C.inkT
+  elseif style == "hy" then fill, fg = over and 0xFFD64DFF or C.paper, C.paperT      -- paper, yellow on hover
   elseif style == "off" then fill, fg, pressed = C.ctrl, C.faint, false
   else fill, fg = over and C.paperH or C.paper, C.paperT end
   local st = (style == "off") and 0 or (held and 2 or (over and 1 or 0))
@@ -860,7 +863,7 @@ function counterTile(id, value, label, tipId, maxv, enabled)
   local x, y = ImGui.GetCursorScreenPos(ctx)
   x, y = snap(x), snap(y)
   local w = snap(U.colW)
-  local h = snap(px(48))
+  local h = U.tileH or snap(px(48))
   local dl = ImGui.GetWindowDrawList(ctx)
   local res = value
   local bw, bh = snap(px(24)), snap(px(24))
@@ -893,6 +896,12 @@ function counterTile(id, value, label, tipId, maxv, enabled)
 
   local val = (value <= 0) and "Off" or tostring(value)
   local lx = snap(x + px(46))
+  do                                                -- too narrow for the whole word: "Var"
+    ImGui.PushFont(ctx, U.F.s10)
+    local lw_ = ImGui.CalcTextSize(ctx, label:upper())
+    ImGui.PopFont(ctx)
+    if lw_ > bx1 - lx - snap(px(4)) and #label > 3 then label = label:sub(1, 3) end
+  end
   ImGui.PushFont(ctx, U.F.s10)
   local _, lh = ImGui.CalcTextSize(ctx, "A")
   ImGui.PopFont(ctx)
@@ -944,7 +953,7 @@ function dropdown(id, items, cur, label)
   ImGui.SetCursorScreenPos(ctx, x, y)
   local w = snap(ImGui.CalcItemWidth(ctx))
   local med = MEDAL[id]                                   -- tile with a medal (main window) or a small field (settings)
-  local h = med and snap(px(48)) or ImGui.GetFrameHeight(ctx)
+  local h = med and (U.tileH or snap(px(48))) or ImGui.GetFrameHeight(ctx)
   local dl = ImGui.GetWindowDrawList(ctx)
   local res = cur
   local pressed = ImGui.InvisibleButton(ctx, id, w, h)

@@ -27,7 +27,7 @@ end
 
 -- the compact size (zoom step below 0.85) has its own pictures, filtered once to the size they have on screen
 local function useFamily()
-  local want = (U and U.S and U.S < 0.85 and SETS.c) and "c" or "n"
+  local want = (U and U.S and U.S < 0.85 and SETS.c and not U.famLock) and "c" or "n"
   if want ~= FAMILY then
     FAMILY = want
     local f = SETS[want]
@@ -206,12 +206,12 @@ function sprDraw(dl, name, x, y, w, o)
 end
 
 -- a baked label (same box as its element) drawn with the element's transform; centred in a box of width w
-function sprLabel(dl, name, x, y, w, h, T)
+function sprLabel(dl, name, x, y, w, h, T, dx)
   local s = SPRITES[name]
   if not s then return end
   local k = px(1)
   T = T or {}
-  sprDraw(dl, name, x + (w - s.ew * k) / 2, y + (h - s.eh * k) / 2, 0,
+  sprDraw(dl, name, x + (w - s.ew * k) / 2 + (dx or 0), y + (h - s.eh * k) / 2, 0,
           { tx = T.tx, ty = T.ty, ang = T.ang, sc = T.sc, cx = x + w / 2, cy = y + h / 2, col = T.col })
 end
 
@@ -337,11 +337,11 @@ function sprButton(id, x, y, w, c)
   ImGui.SetCursorScreenPos(ctx, x, y)
   local pressed = ImGui.InvisibleButton(ctx, id, w, hgt)
   local over, held = ImGui.IsItemHovered(ctx), ImGui.IsItemActive(ctx)
-  local name = c.base .. (held and "_d" or (over and "_h" or ""))
+  local name = c.keepBase and c.base or (c.base .. (held and "_d" or (over and "_h" or "")))     -- keepBase: one picture for every state, tinted on hover
   if c.dis then name = c.base .. "_dis"; pressed = false; over = false; held = false end
   if not SPRITES[name] then name = c.base end
   local T = sprMove(id, over, held, c.hov, c.dn)
-  T.col = c.tint
+  T.col = (over and c.tintHover) or c.tint
   sprDraw(dl, name, x, y, w, T)
   if c.lbl then
     local TL = T

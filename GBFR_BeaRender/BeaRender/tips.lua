@@ -12,6 +12,8 @@ TIPS = {
   rescan   = "Read the FXChains folder again after adding chains outside REAPER.",
   process  = "How the selected items are processed. Folder mixes the selected folder item down first.|Right-click=Reset",
   mode     = "Normal or reversed processing.|Right-click=Reset",
+  dockhint = "Drag the header onto a REAPER dock to attach this window.|Right-click the header=Dock / Undock",
+  layout = "Switch between the standard window and a compact one, made for small spaces.|Click=Switch",
   resetctl = "Reset the render controls (sliders, menus, channels, Variations). Plugins, chains and settings are not touched.|Click twice=Reset",
   vari     = "N different renders, each from the original, each with its own Chaos. Needs Chaos above 0. Result decides where they go; with Folder they sit in a row on the new track.|- / +=Change by 1;Shift+click=Change by 5;Right-click=Off",
   handles  = "Extra audio rendered before and after each item, so you can still extend it after rendering.|Shift+drag=Fine;Ctrl+click=Type a value;Right-click=Reset to 1 s",
