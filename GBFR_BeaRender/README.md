@@ -10,7 +10,7 @@ Select a clip, add your plugins, press **Render**. If you've used AudioSuite in 
 
 <p align="center"><img src="images/screenshot.png" alt="The BeaRender window" width="360"></p>
 
-Version 1.1.11 · by GBFR
+Version 1.1.12 · by GBFR
 
 ---
 
@@ -158,7 +158,7 @@ The list is temporary: the next render with Variations replaces it, and closing 
 
 <p align="center"><img src="images/part_header.png" alt="Header" width="480"></p>
 
-It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched, and Result goes to *New item right*), the square button switches between the **Standard** and the **Compact** layout, the gear opens **Settings**, **X** closes it. Right-click the header to **Dock** or undock the window inside REAPER, or drag the header onto a dock.
+It shows how many items are selected, so you know what the next render will process. On the right: **Reset** puts the render controls back to their starting values (click twice; your plugins are not touched, and Result goes to *New item right*), the square button switches between the **Standard** and the **Compact** layout, the gear opens **Settings**, **X** closes it. Right-click the header for a small menu: **Dock** (or Undock) the window inside REAPER, switch **Layout**, open **Settings**, **Close**. You can also drag the header onto a dock.
 
 <p align="center"><img src="images/header_menu.png" alt="Right-click on the header" width="480"></p>
 
@@ -294,7 +294,7 @@ Bear icons for the main window and for the Preview, Render and clip actions. Rig
 For small spaces. Press the square button in the header (or choose *Settings > Layout*) to switch between **Standard** and **Compact**. BeaRender always starts in Standard; the choice is remembered. Everything works the same, with less room:
 
 - The header is slimmer, and the number of selected items sits next to the FX button.
-- The menus have shorter names (Proc, Norm, Res, Var) and the four channel choices are a column on the right when the window is narrow.
+- The menus have shorter names (Proc, Norm, Res, Var) and the four channel choices are a column on the right when the window is narrow. In two columns the order is Process | Name, Mode | Normalize, Variations | Result.
 - The plugins are small cards, two or three in a row. The window can be shrunk down to a single row of plugins; drag its bottom edge to see more.
 - The window remembers its size in each layout, so switching back and forth keeps both as you left them.
 

@@ -500,11 +500,11 @@ function drawHeader(W)
     ImGui.SetCursorScreenPos(ctx, lx, ly)
     local lhit, LT
     if sprOn() then                                           -- the round paper button of the close button, azure on hover
-      lhit, _, _, LT = sprButton("##layout", lx, ly, cwid, { base = "xbtn", keepBase = true, tint = (cfg.layout == 1) and 0x7CC8FFFF or nil, tintHover = 0x7CC8FFFF })    -- azure while the compact layout is on
+      lhit, _, _, LT = sprButton("##layout", lx, ly, cwid, { base = "xbtn", keepBase = true, tint = (cfg.layout == 1) and C.line or nil, tintHover = C.line })    -- azure while the compact layout is on
     else
       lhit = ImGui.InvisibleButton(ctx, "##layout", cwid, cwid)
       local lov, lheld = ImGui.IsItemHovered(ctx), ImGui.IsItemActive(ctx)
-      local lby = gummy(ImGui.GetWindowDrawList(ctx), lx, ly, cwid, cwid, cwid / 2, (lov or cfg.layout == 1) and 0x7CC8FFFF or C.paper, lheld and 2 or (lov and 1 or 0))
+      local lby = gummy(ImGui.GetWindowDrawList(ctx), lx, ly, cwid, cwid, cwid / 2, (lov or cfg.layout == 1) and C.line or C.paper, lheld and 2 or (lov and 1 or 0))
       LT = { tx = 0, ty = lby - ly, ang = 0 }
     end
     tipFor("layout")
@@ -546,18 +546,33 @@ function drawHeader(W)
   ImGui.PushStyleColor(ctx, ImGui.Col_Border, C.ink)
   ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.bg)
   if ImGui.BeginPopup(ctx, "##hdrmenu") then
-    local mw = snap(math.max(px(90), ImGui.CalcTextSize(ctx, "Undock") + px(36)))
-    local mx, my = ImGui.GetCursorScreenPos(ctx)
-    local hit
-    if sprOn() then
-      hit = sprButton("##dockitem", mx, my, mw, { base = "dock", text = dockLabel, font = U.F.s12, col = C.paperT, keepBase = true, tintHover = 0xFFD64DFF })
-    else
-      hit = textButton("##dockitem", dockLabel, mw, snap(px(34)), "hy")
-    end
-    if hit then
-      U.dockReq = docked and 0 or cfg.lastDock
-      ImGui.CloseCurrentPopup(ctx)
-    end
+    local okm, errm = pcall(function()
+      local entries = {
+        { dockLabel, function() U.dockReq = docked and 0 or cfg.lastDock end },
+        { (cfg.layout == 1) and "Standard layout" or "Compact layout", function() cfg.layout = 1 - cfg.layout; saveCfg() end },
+        { "Settings", function() U.page = "settings" end },
+        { "Close", function() U.open = false end },
+      }
+      local mw = 0
+      for _, e in ipairs(entries) do mw = math.max(mw, tonumber((ImGui.CalcTextSize(ctx, e[1]))) or 0) end
+      mw = snap(math.max(px(110), mw + px(40)))
+      local mx, my = ImGui.GetCursorScreenPos(ctx)
+      local rowH, rowGap = snap(px(34)), snap(px(6))
+      for i, e in ipairs(entries) do
+        local yy = my + (i - 1) * (rowH + rowGap)
+        ImGui.SetCursorScreenPos(ctx, mx, yy)
+        local hit
+        if sprOn() then
+          hit = sprButton("##hm" .. i, mx, yy, mw, { base = "dock", text = e[1], font = U.F.s12, col = C.paperT, keepBase = true, tintHover = C.line })
+        else
+          hit = textButton("##hm" .. i, e[1], mw, rowH, "hy")
+        end
+        if hit then e[2](); ImGui.CloseCurrentPopup(ctx) end
+      end
+      ImGui.SetCursorScreenPos(ctx, mx, my + #entries * (rowH + rowGap) - rowGap)
+      ImGui.Dummy(ctx, mw, 1)
+    end)
+    if not okm then status = "Menu: " .. tostring(errm); ImGui.CloseCurrentPopup(ctx) end
     ImGui.EndPopup(ctx)
   end
   ImGui.PopStyleColor(ctx, 2)
@@ -856,7 +871,7 @@ local function drawCurrentFxInner(w, h)
     do
       local av = ImGui.GetContentRegionAvail(ctx) - sbRoom()
       local g8 = snap(px(8))
-      if U.compact then NCc = math.max(2, math.min(3, math.floor((av + g8) / (px(225) + g8))))      -- (the list is drawn at 80 %: 225 list px are 180 real px)
+      if U.compact then NCc = math.max(2, math.min(3, math.floor((av + g8) / (px(180 / COMPACT_K) + g8))))      -- cards at least 180 px wide (the list is drawn at COMPACT_K of its size)
       else NCc = math.max(2, math.min(4, math.floor((av + g8) / (px(230) + g8)))) end      -- the big window: 2 columns at its narrowest, up to 4 when wide
     end
     local GRID = U.compact or NCc > 1           -- cards in a grid (instead of one full row each)
@@ -1281,10 +1296,11 @@ end
 
 -- the plugin list is drawn a little smaller than the rest (rows, text and symbols scale together)
 LIST_K = 1.0
+COMPACT_K = 0.9                      -- scale of the plugin cards in the Compact layout
 local LIST_STYLES = {}
 function drawCurrentFx(w, h)
   local S0, F0 = U.S, U.F
-  local k = S0 * (U.compact and 0.8 or LIST_K)       -- a small window draws the list smaller, so two cards fit side by side
+  local k = S0 * (U.compact and COMPACT_K or LIST_K)       -- a small window draws the list smaller, so two cards fit side by side
   local key = math.floor(k * 1000 + 0.5) .. FONT
   U.S = k
   LIST_STYLES[key] = LIST_STYLES[key] or styles(k)

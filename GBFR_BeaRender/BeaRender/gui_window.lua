@@ -274,7 +274,7 @@ function wheelNudge(v, minv, maxv, step, fine)
 end
 
 -- slider: gummy bar. The label sits inside on the left (capitals), the value on the right; the aqua fill shows the amount
-function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, noInput, fillFrac, segs)
+function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, noInput, fillFrac)
   local x, y = ImGui.GetCursorScreenPos(ctx)
   x, y = snap(x), snap(y)
   ImGui.SetCursorScreenPos(ctx, x, y)
@@ -354,26 +354,9 @@ function fillSlider(id, v, minv, maxv, fmt, isInt, label, valueText, fillCol, no
       -- (clipped at the exact position of the value): it grows smoothly, no step at the start of a drag
       local fw = math.max(h - t * 2, (w - t * 2) * fr_)
       local edge = x + t + (w - t * 2) * fr_
-      if segs then
-        -- a stepped bar: the green is a real pill that ends exactly at the step (no clipped half pill)
-        sprDraw(dl, "sl_fill", x + t, y + t, math.max(px(10), (w - t * 2) * fr_), { tx = 0, ty = 0, ang = 0, sc = 1, col = fc or C.line })
-      else
       ImGui.DrawList_PushClipRect(dl, x, y - 4, edge, y + h + 4, true)
       sprDraw(dl, "sl_fill", x + t, y + t, fw, { tx = 0, ty = 0, ang = 0, sc = 1, col = fc or C.line })
       ImGui.DrawList_PopClipRect(dl)
-      end
-    end
-  end
-  if segs and not typing then
-    -- a stepped bar: thin cuts divide it into "segs" portions, one for every value
-    local sw_ = math.max(1, snap(px(1.5)))
-    for i = 1, math.min(segs - 1, math.floor(nv + 0.5) - 2) do      -- a cut at every step inside the green (the last step is the rounded end itself)
-      local sx_ = snap(x + t + (w - t * 2) * i / segs)
-      local hh_ = (h - t * 2) / 2 - px(5)                  -- each cut is a small crescent, curved like the ring of the bubble
-      local ang_ = 0.75
-      local r_ = hh_ / math.sin(ang_)
-      ImGui.DrawList_PathArcTo(dl, sx_ - r_, y + h / 2, r_, -ang_, ang_, 8)
-      ImGui.DrawList_PathStroke(dl, (C.track & 0xFFFFFF00) | 0x90, ImGui.DrawFlags_None, sw_)
     end
   end
   if typing then
@@ -809,6 +792,12 @@ function drawSettings()
     U.fontDirty = true
     changed = true
   end
+  ImGui.SetCursorPosX(ctx, pad + px(70))
+  if textButton("##resetwin", "Reset window size", px(170), CH) then
+    cfg.sz0w, cfg.sz0h, cfg.sz1w, cfg.sz1h = 0, 0, 0, 0                    -- forget the sizes kept for each layout
+    if not U.isDocked then U.resizeTo = { 560 * U.S, ((cfg.layout == 1) and 300 or 710) * U.S } end   -- (the smallest height the layout allows wins)
+    changed = true
+  end
 
   settingsCaption("RENDER")
   local nt = switch("##usenew", "Use the new take",
@@ -933,7 +922,7 @@ function itemsChip(x, midY)
 end
 
 -- compact window: a slider becomes a "bubble", a ring that fills with the value (drag up / down, right-click or double-click = reset)
-function bubble(id, x, y, d, v, minv, maxv, isInt, txt, col, label, tipId, default, sym, symCol, ask, segs)
+function bubble(id, x, y, d, v, minv, maxv, isInt, txt, col, label, tipId, default, sym, symCol, ask)
   ImGui.SetCursorScreenPos(ctx, x, y)
   ImGui.InvisibleButton(ctx, id, d, d)
   local act, hov = ImGui.IsItemActive(ctx), ImGui.IsItemHovered(ctx)
@@ -953,21 +942,6 @@ function bubble(id, x, y, d, v, minv, maxv, isInt, txt, col, label, tipId, defau
   local rad = d / 2 - t / 2
   local light = THEMES[cfg.theme] and THEMES[cfg.theme].light
   ImGui.DrawList_AddCircleFilled(dl, cx, cy, d / 2, light and 0xFFFFFF22 or 0x00000040, 40)
-  if segs then
-    -- a stepped ring: "segs" portions, one for every value; the lit ones are as many as the value
-    ImGui.DrawList_AddCircle(dl, cx, cy, rad, C.track, 40, t)
-    local nl_ = math.max(0, math.floor(v + 0.5) - 1)      -- the first value (x1) is an empty ring
-    if nl_ > 0 then                                  -- one smooth arc, as long as the value
-      ImGui.DrawList_PathArcTo(dl, cx, cy, rad, -math.pi / 2, -math.pi / 2 + math.pi * 2 * nl_ / segs, 48)
-      ImGui.DrawList_PathStroke(dl, col or C.line, ImGui.DrawFlags_None, t)
-    end
-    local nw_ = math.max(1.5, px(1.6))               -- thin radial notches mark the steps (also at the top when the ring is full)
-    for k = 1, math.min(nl_, segs) do
-      local an_ = -math.pi / 2 + math.pi * 2 * k / segs
-      local ca_, sa_ = math.cos(an_), math.sin(an_)
-      ImGui.DrawList_AddLine(dl, cx + ca_ * (rad - t / 2 - 0.5), cy + sa_ * (rad - t / 2 - 0.5), cx + ca_ * (rad + t / 2 + 0.5), cy + sa_ * (rad + t / 2 + 0.5), (C.track & 0xFFFFFF00) | 0xB0, nw_)
-    end
-  else
   ImGui.DrawList_AddCircle(dl, cx, cy, rad, light and 0xD5DAD8FF or C.track, 40, t)      -- Light: a pale track, so the fill stands out
   local frac = math.max(0, math.min(1, (v - minv) / (maxv - minv)))
   if frac > 0.004 then
@@ -977,7 +951,6 @@ function bubble(id, x, y, d, v, minv, maxv, isInt, txt, col, label, tipId, defau
     end
     ImGui.DrawList_PathArcTo(dl, cx, cy, rad, -math.pi / 2, -math.pi / 2 + math.pi * 2 * frac, 48)
     ImGui.DrawList_PathStroke(dl, col or C.line, ImGui.DrawFlags_None, t)
-  end
   end
   if ask then                                              -- Variations on but Chaos at zero: orange outline that breathes, like the bar
     local alpha = math.floor(150 + 105 * math.sin(r.time_precise() * 5))
@@ -1020,9 +993,7 @@ function drawBody()
   local listH = math.max(minListH, availH - below)     -- never less than two rows: the controls below keep their size
   if U.tab == 1 then
     -- the list is only as tall as its cards need (they are in columns), the extra height stays below the controls
-    local rk = U.compact and 0.8 or LIST_K                              -- card scale of the list
-    local rowsN = fxCount() // (U.fxCols or 2) + 1                      -- the "+" card takes the next place of the grid
-    local need = px(52 * rk) * rowsN + px(12) + CH + px(4)
+    local rk = U.compact and COMPACT_K or LIST_K                              -- card scale of the list
     U.minListH = px(52 * rk) + px(12) + CH + px(4)       -- the shortest list: one row of cards; the list has the bar as soon as the plugins do not fit
     listH = math.max(U.minListH, availH - below)          -- the list takes the height of the window: drag the window down to see more plugins
   end
@@ -1284,7 +1255,11 @@ function drawBody()
     if U.compact and NC == 2 then c, row = (row * 3 + c) % 2, (row * 3 + c) // 2 end      -- two columns, three rows
     ImGui.SetCursorPos(ctx, pad + RX + c * (third + gapT), y1 + row * stepT)
   end
-  at3(0, 0)
+  local swap = U.compact and NC == 2             -- two columns: Process | Name, Mode | Normalize, Variations | Result
+  local function place(name, c, row, c2, row2)
+    if swap then ImGui.SetCursorPos(ctx, pad + RX + c2 * (third + gapT), y1 + row2 * stepT) else at3(c, row) end
+  end
+  place("proc", 0, 0, 0, 0)
   cfg.proc = labelled(fullLbl and "Process" or "Proc", "process", function(l)
     local k = dropdown("##proc", {
       { "Clip by clip", "Each item is rendered on its own. With a folder item selected, only its child clips are rendered, not the folder.", "Clip" },
@@ -1292,14 +1267,14 @@ function drawBody()
     }, (cfg.proc == 3) and 2 or 1, l)
     return (k == 2) and 3 or 1                      -- internal values: 1 Clip by clip, 3 Folder (2 was Selection, removed)
   end, 1)
-  at3(1, 0)
+  place("mode", 1, 0, 0, 1)
   cfg.mode = labelled("Mode", "mode", function(l)
     return dropdown("##mode", {
       { "Normal", "Prints the plugins as they are." },
       { "Reverse + tail", "Reverse, process, reverse again: the tail plays before the sound. Needs a manual Tail.", "Reverse" },
     }, cfg.mode, l)
   end, 1)
-  at3(2, 0)
+  place("vari", 2, 0, 0, 2)
   do                                              -- Variations: a counter, 0 = Off
     local v = counterTile("##vari", math.floor(cfg.variN), "Variations", "vari", 99, true)
     if v ~= cfg.variN then
@@ -1307,15 +1282,15 @@ function drawBody()
       status = (v == 0) and "Variations off" or ("Variations: " .. v .. ((cfg.vary <= 0) and "  ·  raise Chaos" or ""))
     end
   end
-  at3(0, 1)
+  place("name", 0, 1, 1, 0)
   cfg.nameMode = labelled("Name", "naming", function(l)
     return dropdown("##naming", NAME_OPTS, math.min(cfg.nameMode, #NAME_OPTS), l)
   end, 1)
-  at3(1, 1)
+  place("norm", 1, 1, 1, 1)
   cfg.norm = labelled(fullLbl and "Normalize" or "Norm", "norm", function(l)
     return dropdown("##norm", NORM_OPTS, math.min(cfg.norm, #NORM_OPTS), l)
   end, 1)
-  at3(2, 1)
+  place("out", 2, 1, 1, 2)
   cfg.out = labelled(fullLbl and "Result" or "Res", "outmode", function(l)
     if cfg.proc == 3 then                         -- Folder: the result is always on the new track made by the mixdown
       local k = dropdown("##outmode", { OUT_OPTS[3], OUT_OPTS[4] }, (cfg.out == 4) and 2 or 1, l)

@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.11
+-- @version 1.1.12
 -- @changelog
+--   1.1.12 Right-click menu on the header: Dock, Layout, Settings and Close. Reset window size in Settings. Compact layout: bigger plugin cards and a new order of the menus when the window is narrow
 --   1.1.11 New Compact layout for small spaces (Settings > Layout, or the square button in the header). Plugins in columns, the window remembers its size in each layout, Dock and Undock with a right-click on the header, sharper window frame, clearer knobs in the Light theme
 --   1.1.10 Two new scripts for global shortcuts: Listen Next Variation and Listen Previous Variation
 --   1.1.9 Cancel during a folder mix now says Render cancelled instead of an error
