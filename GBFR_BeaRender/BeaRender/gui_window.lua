@@ -682,11 +682,25 @@ function switch(id, label, desc, on)
   ImGui.SetCursorScreenPos(ctx, x, y)
   local dl = ImGui.GetWindowDrawList(ctx)
   local w, h = snap(px(46)), snap(px(26))
+  local spr = sprOn() and SPRITES["dock"]
+  if spr then w, h = snap(px(52)), snap(spr.eh * px(1)) end
   local pressed = ImGui.InvisibleButton(ctx, id, w, h)
   local over = ImGui.IsItemHovered(ctx)
-  local by = gummy(dl, x, y, w, h, h / 2, on and (over and C.light or C.line) or (over and C.hover or C.track), 0, { sh = snap(px(2)) })
-  local kr = h / 2 - px(5)
-  local kx = on and (x + w - h / 2) or (x + h / 2)
+  local by, kr, kx
+  if spr then
+    -- the pill of the script's buttons (rises on hover, sinks when pressed), tinted aqua when on, dark when off
+    local held = ImGui.IsItemActive(ctx)
+    local T = sprMove(id, over, held)
+    local tint = on and (over and C.light or C.line) or (over and C.hover or C.track)
+    sprDraw(dl, "dock", x, y, w, { tx = T.tx, ty = T.ty, ang = T.ang, sc = T.sc, col = tint })
+    by = y + T.ty
+    kr = h / 2 - px(6)
+    kx = (on and (x + w - h / 2 - px(1)) or (x + h / 2 + px(1))) + T.tx
+  else
+    by = gummy(dl, x, y, w, h, h / 2, on and (over and C.light or C.line) or (over and C.hover or C.track), 0, { sh = snap(px(2)) })
+    kr = h / 2 - px(5)
+    kx = on and (x + w - h / 2) or (x + h / 2)
+  end
   ImGui.DrawList_AddCircleFilled(dl, kx, by + h / 2, kr, on and C.ink or C.dim, 20)
   local tx = x + w + snap(px(12))
   ImGui.PushFont(ctx, U.F.bold)
@@ -704,11 +718,11 @@ function switch(id, label, desc, on)
 end
 
 function settingsCaption(str)
-  ImGui.Dummy(ctx, 0, px(4))
-  ImGui.PushFont(ctx, U.F.small)
+  ImGui.Dummy(ctx, 0, px(6))
+  ImGui.PushFont(ctx, U.F.s15)
   ImGui.TextColored(ctx, C.dim, str)
   ImGui.PopFont(ctx)
-  ImGui.Dummy(ctx, 0, px(2))
+  ImGui.Dummy(ctx, 0, px(4))
 end
 
 function settingsRow(label)
@@ -787,7 +801,7 @@ function drawSettings()
 
   ImGui.Dummy(ctx, 0, px(2))
   ImGui.SetCursorPosX(ctx, pad + px(70))
-  if textButton("##resetapp", "Reset appearance", px(140), CH) then
+  if textButton("##resetapp", "Reset appearance", px(170), CH) then
     cfg.theme, cfg.accent, cfg.zoom, cfg.fontName, cfg.sepH = 1, 0x13BD99, 2, "default", 16
     U.fontDirty = true
     changed = true

@@ -319,20 +319,23 @@ local function drawScrollbar(id)
   local room = trackH - thumbH
   local ty = top + room * (sy / smax)
   local mx, my = ImGui.GetMousePos(ctx)
-  local near = mx >= x - px(6) and mx <= x + tw + px(6) and my >= top and my <= bot
-  local onThumb = near and my >= ty and my <= ty + thumbH
-  if SB.drag == id then
-    if ImGui.IsMouseDown(ctx, 0) then
-      if room > 0 then ImGui.SetScrollY(ctx, math.max(0, math.min(smax, (my - SB.off - top) / room * smax))) end
-    else SB.drag = nil end
-  elseif near and ImGui.IsWindowHovered(ctx) and ImGui.IsMouseClicked(ctx, 0) then
-    if not onThumb and room > 0 then   -- a click on the track: the thumb jumps there
+  -- an invisible item over the bar: the bar owns the click (the window is not dragged along) and the drag
+  ImGui.SetCursorScreenPos(ctx, x - px(5), top)
+  ImGui.InvisibleButton(ctx, "##sbgrab" .. tostring(id), tw + px(10), trackH)
+  local hov, act = ImGui.IsItemHovered(ctx), ImGui.IsItemActive(ctx)
+  local onThumb = hov and my >= ty and my <= ty + thumbH
+  if ImGui.IsItemActivated(ctx) then
+    if not onThumb and room > 0 then              -- a click on the track: the thumb jumps there
       SB.off = thumbH / 2
-      ImGui.SetScrollY(ctx, math.max(0, math.min(smax, (my - SB.off - top) / room * smax)))
     else
       SB.off = my - ty
     end
+  end
+  if act and room > 0 then
+    ImGui.SetScrollY(ctx, math.max(0, math.min(smax, (my - SB.off - top) / room * smax)))
     SB.drag = id
+  elseif SB.drag == id then
+    SB.drag = nil
   end
   local col = (SB.drag == id) and C.line or (onThumb and C.knobH or C.border)
   ImGui.DrawList_AddRectFilled(dl, x, top, x + tw, bot, C.fade, tw / 2)          -- faint track
@@ -799,6 +802,20 @@ function textButton(id, label, w, h, style, font, round)
   x, y, w, h = math.floor(x + 0.5), math.floor(y + 0.5), math.floor(w + 0.5), math.floor(h + 0.5)
   ImGui.SetCursorScreenPos(ctx, x, y)
   local dl = ImGui.GetWindowDrawList(ctx)
+  -- with the pictures on: the same pill as the other buttons of the script (rises on hover, sinks when pressed)
+  if style ~= "off" and (round == nil) and sprOn() and SPRITES["dock"] then
+    local eh = SPRITES["dock"].eh * px(1)
+    if h >= eh * 0.85 and h <= eh * 1.8 then
+      local off = 0
+      local tint, tintH = nil, 0xFFD64DFF
+      if style == "accent" then tint, tintH = C.line, C.light
+      elseif style == "warn" then tint, tintH = C.warn, C.warnH
+      elseif style == nil then tintH = C.line end
+      local pressed = sprButton(id, x, y + off, w, { base = "dock", text = label, font = font or U.F.bold, col = (style == "accent" or style == "warn") and C.inkT or C.paperT,
+                                                     keepBase = true, tint = tint, tintHover = tintH })
+      return pressed
+    end
+  end
   local pressed = ImGui.InvisibleButton(ctx, id, w, h)
   local over, held = ImGui.IsItemHovered(ctx), ImGui.IsItemActive(ctx)
   local fill, fg
@@ -969,6 +986,14 @@ function dropdown(id, items, cur, label)
     by = y + sprT.ty
     sprDraw(dl, "tile" .. (held and "_d" or ((over or open) and "_h" or "")), x, y, w, { tx = 0, ty = sprT.ty, ang = 0, sc = 1 })
     sprDraw(dl, "medal" .. MEDIDX[id], x + px(6), by + (h - px(30)) / 2, px(30), { tx = 0, ty = 0, ang = 0, sc = 1 })
+  elseif (not med) and sprOn() and SPRITES["btn"] then
+    -- settings field: the white pill of the script's buttons (rises on hover, sinks when pressed)
+    local eh = SPRITES["btn"].eh * px(1)
+    local T = sprMove("fld" .. id, over or open, held)
+    local off = (h - eh) / 2
+    sprDraw(dl, "btn" .. (held and "_d" or ((over or open) and "_h" or "")), x, y + off, w, { tx = T.tx, ty = T.ty, ang = T.ang, sc = T.sc })
+    by = y + off + T.ty
+    h = eh
   else
     by = gummy(dl, x, y, w, h, rr, (over or open) and C.paperH or C.paper, held and 2 or ((over or open) and 1 or 0))
   end
@@ -1087,7 +1112,14 @@ function segmented(id, opts, cur, w, h)
   local x0, y0 = ImGui.GetCursorScreenPos(ctx)
   x0, y0 = math.floor(x0 + 0.5), math.floor(y0 + 0.5)
   local dl = ImGui.GetWindowDrawList(ctx)
-  gummy(dl, x0, y0, w, h, snap(h / 2), C.paper, 0)
+  local bTop, bH = y0, h                          -- body of the container (the pill without its shadow)
+  if sprOn() and SPRITES["btn"] then
+    local eh = SPRITES["btn"].eh * px(1)
+    bTop, bH = y0 + (h - eh) / 2, eh
+    sprDraw(dl, "btn", x0, bTop, w, {})
+  else
+    gummy(dl, x0, y0, w, h, snap(h / 2), C.paper, 0)
+  end
   local sw = w / #opts
   local res = cur
   for i, lab in ipairs(opts) do
@@ -1097,12 +1129,15 @@ function segmented(id, opts, cur, w, h)
     local over = ImGui.IsItemHovered(ctx)
     local active = (i == cur)
     local m = snap(px(4))
+    if bH ~= h then m = snap(px(4.5)) end
+    local ay = snap(bTop + m)
+    local ah = snap(bH - m * 2)
     if active then
-      gummy(dl, sx + m, y0 + m, sw - m * 2, h - m * 2, snap((h - m * 2) / 2), over and C.light or C.line, 0, { sh = 0, line = math.max(1, snap(px(1.5))) })
+      gummy(dl, sx + m, ay, sw - m * 2, ah, snap(ah / 2), over and C.light or C.line, 0, { sh = 0, line = math.max(1, snap(px(1.5))) })
     elseif over then
-      ImGui.DrawList_AddRectFilled(dl, sx + m, y0 + m, sx + sw - m, y0 + h - m, C.paperH, snap((h - m * 2) / 2))
+      ImGui.DrawList_AddRectFilled(dl, sx + m, ay, sx + sw - m, ay + ah, C.paperH, snap(ah / 2))
     end
-    boxText(dl, sx, y0, sw, h, active and C.inkT or C.paperT, lab, U.F.bold)
+    boxText(dl, sx, bTop + ((bH ~= h) and px(1) or 0), sw, bH, active and C.inkT or C.paperT, lab, U.F.bold)
   end
   ImGui.SetCursorScreenPos(ctx, x0, y0)
   ImGui.Dummy(ctx, w, h)

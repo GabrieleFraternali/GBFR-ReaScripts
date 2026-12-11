@@ -687,7 +687,8 @@ local function vpView(P)
   local v = {}
   for k = 1, P.n do
     local hay = (P.names[k] ~= "" and P.names[k] or ("Parameter " .. k)):lower()
-    local ok = true
+    -- never listed: the MIDI controllers, REAPER's own Bypass and the plugin's own Bypass
+    local ok = not hay:find("^midi") and not (P.lock and P.lock[k - 1]) and hay ~= "bypass"
     for _, wd in ipairs(words) do if not hay:find(wd, 1, true) then ok = false break end end
     if ok then v[#v + 1] = k end
   end
@@ -710,15 +711,15 @@ function drawVaryPanel()
   local gx = math.max(wx + px(8), math.min((P.mx or wx) , wx + ww - pw - px(8)))
   local gy = math.max(wy + px(8), math.min((P.my or wy), wy + wh - ph - px(8)))
   ImGui.SetNextWindowPos(ctx, math.floor(gx + 0.5), math.floor(gy + 0.5), ImGui.Cond_Appearing)
-  ImGui.SetNextWindowSize(ctx, pw, ph, ImGui.Cond_Always)
+  ImGui.SetNextWindowSize(ctx, pw, 0, ImGui.Cond_Always)
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(10), px(10))
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupBorderSize, 1)
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, px(6), px(6))
   ImGui.PushStyleColor(ctx, ImGui.Col_Border, C.border)
   ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.popup)
-  ImGui.PushStyleColor(ctx, ImGui.Col_Header, C.sel)
-  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, C.hover2)
-  local open = ImGui.BeginPopup(ctx, "##varypanel")
+  ImGui.PushStyleColor(ctx, ImGui.Col_Header, 0)
+  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, 0)
+  local open = ImGui.BeginPopup(ctx, "##varypanel", ImGui.WindowFlags_NoMove)
   if open then
     local CH = ImGui.GetFrameHeight(ctx)
     local innerW = ImGui.GetContentRegionAvail(ctx)
@@ -743,13 +744,14 @@ function drawVaryPanel()
     ImGui.PopFont(ctx)
     ImGui.Dummy(ctx, innerW, CH)
     -- search
-    ImGui.SetNextItemWidth(ctx, innerW)
     if ImGui.IsWindowAppearing(ctx) then ImGui.SetKeyboardFocusHere(ctx) end
-    local _, q = ImGui.InputTextWithHint(ctx, "##vpq", "Search parameters...", P.q)
+    P.st = P.st or {}
+    local _, q = searchField("##vpq", "Search parameters...", P.q, innerW, P.st)
     P.q = q or P.q
     local view = vpView(P)
     -- list
-    local listH = math.max(px(60), ph - px(20) - CH * 3 - px(18))
+    local btnH = (sprOn() and SPRITES["dock"]) and (SPRITES["dock"].eh * px(1)) or CH        -- the window fits its content: list = what is left of ph after the rows and the buttons
+    local listH = math.max(px(60), ph - px(20) - CH * 2 - btnH - px(18))
     local rowH = snap(px(20))
     ImGui.PushStyleColor(ctx, ImGui.Col_ChildBg, C.panel)
     ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(4), px(4))
@@ -777,15 +779,23 @@ function drawVaryPanel()
         local bs = snap(px(12))
         local bx = x + snap(px(6))
         local by = cy - bs / 2
-        if on then
-          ImGui.DrawList_AddRectFilled(cdl, bx, by, bx + bs, by + bs, C.accent, px(3))
-          local t = math.max(1, snap(px(1.5)))
-          ImGui.DrawList_AddLine(cdl, bx + bs * 0.24, by + bs * 0.52, bx + bs * 0.43, by + bs * 0.72, C.accentT, t)
-          ImGui.DrawList_AddLine(cdl, bx + bs * 0.43, by + bs * 0.72, bx + bs * 0.78, by + bs * 0.30, C.accentT, t)
+        local pover = ImGui.IsItemHovered(ctx) and not locked
+        if sprOn() and SPRITES["led"] then
+          -- the same round LED as the plugin cards: lit (aqua) = the parameter moves, grey = it stays
+          local nmS = on and (pover and "led_h" or "led") or "led_byp"
+          local S0, dd = U.S, snap(px(14))
+          U.S = dd / SPRITES["led"].ew                 -- the picture is 18 px: scaled to the row, centred on the middle of the text line
+          sprDraw(cdl, nmS, bx + (bs - dd) / 2, cy - dd / 2, 0, { sc = pover and 1.25 or 1 })
+          U.S = S0
+        elseif on then
+          ImGui.DrawList_AddCircleFilled(cdl, bx + bs / 2, cy, bs / 2, pover and C.light or C.line, 20)
+          ImGui.DrawList_AddCircle(cdl, bx + bs / 2, cy, bs / 2 - LN / 2, C.ink, 20, LN)
         else
-          ImGui.DrawList_AddRect(cdl, bx + 0.5, by + 0.5, bx + bs - 0.5, by + bs - 0.5, locked and C.faint or C.dim, px(3), ImGui.DrawFlags_None, 1)
+          ImGui.DrawList_AddCircleFilled(cdl, bx + bs / 2, cy, bs / 2, locked and C.faint or C.offLed, 20)
+          ImGui.DrawList_AddCircle(cdl, bx + bs / 2, cy, bs / 2 - LN / 2, C.ink, 20, LN)
         end
         local nm = P.names[k] ~= "" and P.names[k] or ("Parameter " .. k)
+        ImGui.PushFont(ctx, U.F.s13)
         local lineH = ImGui.GetTextLineHeight(ctx)
         local nx = bx + bs + snap(px(8))
         local right = x + rw - snap(px(6))
@@ -801,6 +811,7 @@ function drawVaryPanel()
         ImGui.DrawList_PushClipRect(cdl, nx, y, right, y + rowH, true)
         ImGui.DrawList_AddText(cdl, nx, textTop(cy, lineH), locked and C.faint or (o ~= nil and C.bright or C.text), nm)
         ImGui.DrawList_PopClipRect(cdl)
+        ImGui.PopFont(ctx)
       end
       if last < total then ImGui.Dummy(ctx, 1, (total - last) * rowH) end
       if total == 0 then
@@ -1236,14 +1247,18 @@ local function drawCurrentFxInner(w, h)
       x, y = snap(x), snap(y)
       if ImGui.InvisibleButton(ctx, "##addrow", rw, rowH) then addPlugin() end
       local over = ImGui.IsItemHovered(ctx)
+      local addHeld = ImGui.IsItemActive(ctx)
       tipFor("add")
       local cw_ = rw
+      -- small button animation: the outline rises a little on hover and sinks when pressed; the "+" grows
+      local AT = sprMove("addrow", over or dropOnAdd, addHeld, { ty = -2, ang = 0 }, { ty = 2, ang = 0 })
+      local plusK = cssVec("addplus", { sc = (over or dropOnAdd) and 1.3 or 1 }, 0.2, EASE_SPRING).sc
       if sprOn() then
         -- the same dashes as at rest, only tinted: the picture is grey, so it is multiplied by accent / grey (the picture of the
         -- hover state has stray lines above and below)
         local tint = 0xFFFFFFFF
         if over or dropOnAdd then
-          ImGui.DrawList_AddRectFilled(dl, x + 1, y + 1, x + cw_ - 1, y + rowH - 1, C.hover, snap(rowH / 2))      -- the inside gets lighter, as in the original
+          ImGui.DrawList_AddRectFilled(dl, x + 1, y + 1 + AT.ty, x + cw_ - 1, y + rowH - 1 + AT.ty, C.hover, snap(rowH / 2))      -- the inside gets lighter, as in the original
           local function ch(c, sh) return (c >> sh) & 0xFF end
           local out = 0
           for _, sh in ipairs({ 24, 16, 8 }) do
@@ -1252,17 +1267,22 @@ local function drawCurrentFxInner(w, h)
           end
           tint = (out << 8) | 0xFF
         end
-        sprDraw(dl, "addrow", x, y, cw_, { col = tint })
+        sprDraw(dl, "addrow", x, y, cw_, { col = tint, ty = AT.ty })
       else
-      if over then ImGui.DrawList_AddRectFilled(dl, x, y, x + cw_, y + rowH, C.hover, snap(px(22))) end
-      dashedRRect(dl, x + LN / 2, y + LN / 2, cw_ - LN, rowH - LN, snap(px(22)), over and C.line or C.faint, LN, px(9), px(6))
+      local ay = y + AT.ty
+      if over then ImGui.DrawList_AddRectFilled(dl, x, ay, x + cw_, ay + rowH, C.hover, snap(px(22))) end
+      dashedRRect(dl, x + LN / 2, ay + LN / 2, cw_ - LN, rowH - LN, snap(px(22)), over and C.line or C.faint, LN, px(9), px(6))
       end
       -- plus: two bars crossing at the exact centre
-      local pcx, pcy = x + snap(px(22)), y + snap(rowH / 2)   -- left, like the Lab
+      local pcx, pcy = x + snap(px(22)), y + snap(rowH / 2) + AT.ty   -- left, like the Lab
       local pc = (over and not sprOn()) and C.light or C.line
       ImGui.PushFont(ctx, U.F.s20)                           -- a "+" of the UI font, centred on the same point
       local ptw, pth = ImGui.CalcTextSize(ctx, "+")
-      ImGui.DrawList_AddText(dl, snap(pcx - ptw / 2), textTop(pcy - px(1.5), pth), pc, "+")      -- the glyph sits a little low in its line: lifted to the middle of the card
+      local pty = textTop(pcy - px(1.5), pth)
+      ImGui.PopFont(ctx)
+      ImGui.PushFont(ctx, U.F.s20.font, U.F.s20.size * plusK)        -- it grows around its own centre
+      local gw, gh = ImGui.CalcTextSize(ctx, "+")
+      ImGui.DrawList_AddText(dl, snap(pcx - gw / 2), snap(pty + pth / 2 - gh / 2), pc, "+")      -- the glyph sits a little low in its line: lifted to the middle of the card
       ImGui.PopFont(ctx)
     end
     if GRID then local mC = n + ((D and gap) and 1 or 0); ImGui.SetCursorScreenPos(ctx, cx0, cy0 + (mC // NCc + 1) * step) end
@@ -1333,8 +1353,62 @@ function chainMatches()
 end
 
 -- list row as a small gummy card (History, FX Chains)
-function listCard(dl, x, y, w, h, over)
+-- height of a list card: the picture of the plugin cards when it can be drawn, else the plain 34 px card
+function listRowH()
+  if sprOn() and SPRITES["row"] then return snap(SPRITES["row"].eh * px(1)) end
+  return snap(px(34))
+end
+
+-- With the pictures on, the card is the same one as the plugin cards (outline, hard shadow) and it slides 3 px under the
+-- mouse; returns how far it slid, so the text can follow it. `key` names the slide of that row.
+function listCard(dl, x, y, w, h, over, key)
+  if sprOn() and SPRITES["row"] and math.abs(h - SPRITES["row"].eh * px(1)) < 1.5 then
+    local slide = key and (cssVec("lslide" .. key, { tx = over and 3 or 0 }, 0.2, EASE_SPRING).tx * px(1)) or 0
+    sprDraw(dl, over and "row_h" or "row", x, y, w, { tx = slide })
+    return slide
+  end
   gummy(dl, x, y, w, h, snap(px(14)), over and C.hover or C.ctrl, 0, { sh = snap(px(2)) })
+  return 0
+end
+
+-- search field in the script's look: the dark pill of the tabs behind, bold text on top.
+-- st holds the state of the last frame ({}), tip is the tooltip id. Returns Enter pressed, the text.
+function searchField(id, hint, text, w, st, tip)
+  local dl = ImGui.GetWindowDrawList(ctx)
+  local sx, sy = ImGui.GetCursorScreenPos(ctx)
+  sx, sy = math.floor(sx + 0.5), math.floor(sy + 0.5)
+  local fh = ImGui.GetFrameHeight(ctx)
+  local _, fpy = ImGui.GetStyleVar(ctx, ImGui.StyleVar_FramePadding)
+  local lit = st.active or st.hover
+  if sprOn() and SPRITES["tab_off"] then
+    local eh = SPRITES["tab_off"].eh * px(1)
+    sprDraw(dl, lit and "tab_off_h" or "tab_off", sx, sy + (fh - eh) / 2, w, {})
+  else
+    gummy(dl, sx, sy, w, fh, snap(fh / 2), lit and C.hover or C.ctrl, 0)
+  end
+  ImGui.PushFont(ctx, U.F.s14)
+  local lh = ImGui.GetTextLineHeight(ctx)
+  local dy = textTop(sy + fh / 2, lh) - math.floor(sy + fpy + 0.5)     -- the typed capitals sit on the same centre line as every other label
+  ImGui.SetCursorScreenPos(ctx, sx, sy + dy)
+  ImGui.SetNextItemWidth(ctx, w)
+  ImGui.PushStyleColor(ctx, ImGui.Col_FrameBg, 0)
+  ImGui.PushStyleColor(ctx, ImGui.Col_FrameBgHovered, 0)
+  ImGui.PushStyleColor(ctx, ImGui.Col_FrameBgActive, 0)
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameBorderSize, 0)
+  local enter, s = ImGui.InputText(ctx, id, text, ImGui.InputTextFlags_EnterReturnsTrue)
+  ImGui.PopStyleVar(ctx)
+  ImGui.PopStyleColor(ctx, 3)
+  st.active = ImGui.IsItemActive(ctx)
+  st.hover = ImGui.IsItemHovered(ctx)
+  if tip then tipFor(tip) end
+  if s == "" and not st.active then
+    local fpx = ImGui.GetStyleVar(ctx, ImGui.StyleVar_FramePadding)
+    ImGui.DrawList_AddText(dl, math.floor(sx + fpx + 0.5), textTop(sy + fh / 2, lh), C.faint, hint)
+  end
+  ImGui.PopFont(ctx)
+  ImGui.SetCursorScreenPos(ctx, sx + w, sy)
+  ImGui.Dummy(ctx, 0, fh)
+  return enter, s
 end
 
 function historyClick(e)
@@ -1345,78 +1419,77 @@ function historyClick(e)
 end
 
 -- right-click menu on a history row: keep that chain as a file in FX Chains, or in one of the slots
+-- the right-click menus: the frame of the History popup, every entry a card like the list rows
+local MENU_SAVE
+local function menuBegin(id)
+  -- drawn smaller than the lists, like the cards of FX Chains
+  MENU_SAVE = { U.S, U.F }
+  local ck = U.S * 0.7
+  local key = math.floor(ck * 1000 + 0.5) .. FONT
+  LIST_STYLES[key] = LIST_STYLES[key] or styles(ck)
+  U.S, U.F = ck, LIST_STYLES[key]
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(10), px(10))
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupBorderSize, math.max(2, snap(px(2))))
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupRounding, snap(px(18)))
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, px(6), px(6))
+  ImGui.PushStyleColor(ctx, ImGui.Col_Border, C.ink)
+  ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.bg)
+  ImGui.PushStyleColor(ctx, ImGui.Col_Header, 0)
+  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, 0)
+  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderActive, 0)
+  ImGui.SetNextWindowSizeConstraints(ctx, px(270), 0, px(270), 10000)
+  return ImGui.BeginPopupContextItem(ctx, id)
+end
+local function menuEnd(open)
+  if open then ImGui.EndPopup(ctx) end
+  ImGui.PopStyleColor(ctx, 5)
+  ImGui.PopStyleVar(ctx, 4)
+  U.S, U.F = MENU_SAVE[1], MENU_SAVE[2]
+end
+local function menuItem(id, label, note)
+  local rowH = listRowH()
+  local sx, sy = ImGui.GetCursorScreenPos(ctx)
+  sx, sy = snap(sx), snap(sy)
+  local rw = ImGui.GetContentRegionAvail(ctx) - snap(px(3))
+  local hit = ImGui.Selectable(ctx, id, false, ImGui.SelectableFlags_None, rw, rowH)
+  local over = ImGui.IsItemHovered(ctx)
+  local wdl = ImGui.GetWindowDrawList(ctx)
+  local slide = listCard(wdl, sx, sy, rw, rowH, over, id)
+  ImGui.PushFont(ctx, U.F.s15)
+  local th = ImGui.GetTextLineHeight(ctx)
+  ImGui.DrawList_AddText(wdl, snap(sx + px(16)) + slide, textTop(sy + rowH / 2, th), C.bright, label)
+  ImGui.PopFont(ctx)
+  if note then
+    ImGui.PushFont(ctx, U.F.small)
+    local nw, nh = ImGui.CalcTextSize(ctx, note)
+    ImGui.DrawList_AddText(wdl, snap(sx + rw - px(16) - nw) + slide, textTop(sy + rowH / 2, nh), C.dim, note)
+    ImGui.PopFont(ctx)
+  end
+  return hit
+end
+
+-- right-click menu on a History row: save it as a chain / in a slot, or remove it (the Variations rows have no remove)
 function historyMenu(e, vari)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(4), px(4))
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupBorderSize, 1)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, px(4), px(2))
-  ImGui.PushStyleColor(ctx, ImGui.Col_Border, C.border)
-  ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.popup)
-  ImGui.PushStyleColor(ctx, ImGui.Col_Header, C.sel)
-  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, C.hover2)
-  ImGui.PushStyleColor(ctx, ImGui.Col_Separator, C.border)
-  ImGui.SetNextWindowSizeConstraints(ctx, px(210), 0, px(210), 10000)
-  if ImGui.BeginPopupContextItem(ctx, "##hmenu") then
-    local rowH = ImGui.GetTextLineHeight(ctx) + px(12)
-    local function item(id, label, note)
-      local sx, sy = ImGui.GetCursorScreenPos(ctx)
-      local rw = ImGui.GetContentRegionAvail(ctx)
-      local hit = ImGui.Selectable(ctx, id, false, ImGui.SelectableFlags_None, 0, rowH)
-      local wdl = ImGui.GetWindowDrawList(ctx)
-      local _, th = ImGui.CalcTextSize(ctx, label)
-      ImGui.DrawList_AddText(wdl, math.floor(sx + px(10) + 0.5), textTop(sy + rowH / 2, th), C.text, label)
-      if note then
-        ImGui.PushFont(ctx, U.F.small)
-        local nw, nh = ImGui.CalcTextSize(ctx, note)
-        ImGui.DrawList_AddText(wdl, math.floor(sx + rw - px(10) - nw + 0.5), textTop(sy + rowH / 2, nh), C.dim, note)
-        ImGui.PopFont(ctx)
-      end
-      return hit
-    end
-    if item("##hm_chain", "Save as chain...") then historyToChain(e) end
-    ImGui.Dummy(ctx, 0, px(2)); ImGui.Separator(ctx); ImGui.Dummy(ctx, 0, px(2))
+  local open = menuBegin("##hmenu")
+  if open then
+    if menuItem("##hm_chain", "Save as chain...") then historyToChain(e) end
     for k = 1, SLOT_N do
-      if item("##hm_slot" .. k, "Save in slot " .. k, SLOTS[k] and "replaces" or "empty") then historyToSlot(e, k) end
+      if menuItem("##hm_slot" .. k, "Save in slot " .. k, SLOTS[k] and "replaces" or "empty") then historyToSlot(e, k) end
     end
     if not vari then
-      ImGui.Dummy(ctx, 0, px(2)); ImGui.Separator(ctx); ImGui.Dummy(ctx, 0, px(2))
-      if item("##hm_del", "Remove from history") then historyDelete(e) end
+      if menuItem("##hm_del", "Remove from history") then historyDelete(e) end
     end
-    ImGui.EndPopup(ctx)
   end
-  ImGui.PopStyleColor(ctx, 5)
-  ImGui.PopStyleVar(ctx, 3)
+  menuEnd(open)
 end
 
 -- right-click menu on a slot button: save the current FX chain there (same as Ctrl+click)
 function slotMenu(k)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(4), px(4))
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupBorderSize, 1)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, px(4), px(2))
-  ImGui.PushStyleColor(ctx, ImGui.Col_Border, C.border)
-  ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.popup)
-  ImGui.PushStyleColor(ctx, ImGui.Col_Header, C.sel)
-  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, C.hover2)
-  ImGui.PushStyleColor(ctx, ImGui.Col_Separator, C.border)
-  ImGui.SetNextWindowSizeConstraints(ctx, px(210), 0, px(210), 10000)
-  if ImGui.BeginPopupContextItem(ctx, "##slotmenu" .. k) then
-    local rowH = ImGui.GetTextLineHeight(ctx) + px(12)
-    local sx, sy = ImGui.GetCursorScreenPos(ctx)
-    local rw = ImGui.GetContentRegionAvail(ctx)
-    local hit = ImGui.Selectable(ctx, "##sm_save" .. k, false, ImGui.SelectableFlags_None, 0, rowH)
-    local wdl = ImGui.GetWindowDrawList(ctx)
-    local lab = "Save current FX chain"
-    local _, th = ImGui.CalcTextSize(ctx, lab)
-    ImGui.DrawList_AddText(wdl, math.floor(sx + px(10) + 0.5), textTop(sy + rowH / 2, th), C.text, lab)
-    ImGui.PushFont(ctx, U.F.small)
-    local note = SLOTS[k] and "replaces" or "empty"
-    local nw, nh = ImGui.CalcTextSize(ctx, note)
-    ImGui.DrawList_AddText(wdl, math.floor(sx + rw - px(10) - nw + 0.5), textTop(sy + rowH / 2, nh), C.dim, note)
-    ImGui.PopFont(ctx)
-    if hit then saveSlot(k) ImGui.CloseCurrentPopup(ctx) end
-    ImGui.EndPopup(ctx)
+  local open = menuBegin("##slotmenu" .. k)
+  if open then
+    if menuItem("##sm_save" .. k, "Save current FX chain", SLOTS[k] and "replaces" or "empty") then saveSlot(k); ImGui.CloseCurrentPopup(ctx) end
   end
-  ImGui.PopStyleColor(ctx, 5)
-  ImGui.PopStyleVar(ctx, 3)
+  menuEnd(open)
 end
 
 -- one History row (loop badge, chain name, slot numbers, date), painted into a card
@@ -1452,9 +1525,12 @@ local function histRow(dl, x, y, rw, rowH, e)
     end
     nameRight = bxr - G + snap(px(3))
   end
+  ImGui.PushFont(ctx, U.F.s15)
+  local nlh = ImGui.GetTextLineHeight(ctx)
   ImGui.DrawList_PushClipRect(dl, nameX, y, nameRight, y + rowH, true)
-  ImGui.DrawList_AddText(dl, nameX, textTop(cy, lineH), C.text, e.name)
+  ImGui.DrawList_AddText(dl, nameX, textTop(cy, nlh), C.bright, e.name)
   ImGui.DrawList_PopClipRect(dl)
+  ImGui.PopFont(ctx)
 end
 
 -- one Variations row: play / stop on the left, then the card that loads its plugins
@@ -1468,13 +1544,29 @@ local function variRow(dl, k, e, rw, rowH)
   if ImGui.InvisibleButton(ctx, "##vplay", rowH, rowH) and here then playVari(e) end
   local over = ImGui.IsItemHovered(ctx)
   tipFor(here and "variplay" or "varigone")
-  listCard(dl, x, y, rowH, rowH, over and here)
-  local cx, cy, a = x + rowH / 2, y + rowH / 2, snap(px(6))
-  local col = (not here) and C.faint or (playing and C.line or C.text)
-  if playing then
-    ImGui.DrawList_AddRectFilled(dl, cx - a, cy - a, cx + a, cy + a, col)
+  local held = ImGui.IsItemActive(ctx)
+  tipFor(here and "variplay" or "varigone")
+  -- the play button is a round badge like the numbers of the plugin cards: it rises on hover and sinks when pressed
+  local cx, cy = x + snap(rowH / 2), y + snap(rowH / 2)
+  local a = snap(px(6))
+  local lit = over and here
+  local col = (not here) and C.faint or (playing and 0xF0504DFF or (lit and C.light or C.line))   -- green play sign, red while it plays
+  local ty = 0
+  if sprOn() and SPRITES["num"] then
+    local d = SPRITES["num"].ew * px(1)
+    local T = sprMove("vplay" .. k, lit, lit and held, { ty = -2, ang = 0 }, { ty = 3, ang = 0 })
+    ty = T.ty
+    sprDraw(dl, "num_byp", cx - d / 2, cy - d / 2, 0, { ty = ty })       -- the dark disc of the script: only the sign is coloured
+    cy = cy + ty
   else
-    ImGui.DrawList_AddTriangleFilled(dl, cx - a * 0.7, cy - a, cx - a * 0.7, cy + a, cx + a, cy, col)
+    local rr = snap(px(15))
+    ImGui.DrawList_AddCircleFilled(dl, cx, cy, rr, C.offNum, 28)
+    ImGui.DrawList_AddCircle(dl, cx, cy, rr - LN / 2, C.ink, 28, LN)
+  end
+  if playing then
+    ImGui.DrawList_AddRectFilled(dl, cx - a * 0.8, cy - a * 0.8, cx + a * 0.8, cy + a * 0.8, col, px(1.5))
+  else
+    ImGui.DrawList_AddTriangleFilled(dl, cx - a * 0.55, cy - a * 0.95, cx - a * 0.55, cy + a * 0.95, cx + a * 0.95, cy, col)
   end
   local nx, nw = x + rowH + gapX, rw - rowH - gapX
   ImGui.SetCursorScreenPos(ctx, nx, y)
@@ -1483,17 +1575,22 @@ local function variRow(dl, k, e, rw, rowH)
     U.wantTab = 1
     U.histClose = true
   end
-  listCard(dl, nx, y, nw, rowH, ImGui.IsItemHovered(ctx))
+  local slide = listCard(dl, nx, y, nw, rowH, ImGui.IsItemHovered(ctx), "v" .. k)
   tipFor("varirow")
   historyMenu(e, true)
   ImGui.PopID(ctx)
+  ImGui.PushFont(ctx, U.F.s15)
   local lineH = ImGui.GetTextLineHeight(ctx)
-  ImGui.DrawList_AddText(dl, nx + snap(px(12)), textTop(cy, lineH), C.text, e.name)
+  cy = y + snap(rowH / 2)
+  ImGui.DrawList_PushClipRect(dl, nx + snap(px(12)), y, nx + nw - snap(px(40)), y + rowH, true)
+  ImGui.DrawList_AddText(dl, nx + snap(px(14)) + slide, textTop(cy, lineH), C.bright, e.name)
+  ImGui.DrawList_PopClipRect(dl)
+  ImGui.PopFont(ctx)
   if e.times > 1 then
     local note = "x" .. e.times
     ImGui.PushFont(ctx, U.F.small)
     local tw, th = ImGui.CalcTextSize(ctx, note)
-    ImGui.DrawList_AddText(dl, snap(nx + nw - tw - px(14)), textTop(cy, th), C.dim, note)
+    ImGui.DrawList_AddText(dl, snap(nx + nw - tw - px(16)) + slide, textTop(cy, th), C.dim, note)
     ImGui.PopFont(ctx)
   end
 end
@@ -1502,7 +1599,7 @@ end
 -- Two lists: Variations (the versions of the last render, temporary; shown first) and Chains (kept on disk).
 -- Click a row = load that chain and go back to Current FX; Ctrl+click = load and render;
 -- right-click = save as chain / in a slot / remove; "Clear history" at the bottom.
-function historyPopup(ax, ay, aw, ah)
+local function historyPopupInner(ax, ay, aw, ah)
   if U.histReq then
     U.histReq = nil
     U.histOpenT = r.time_precise()
@@ -1514,8 +1611,8 @@ function historyPopup(ax, ay, aw, ah)
   if not HIST.scanned then scanHistory(); HIST.scanned = true end
   if HIST_SLOT_DIRTY then refreshHistSlots() end
   local ww = ImGui.GetWindowSize(ctx)
-  local popW = snap(math.min(px(400), ww - px(16)))
-  local rowH, gapY = snap(px(34)), snap(px(6))
+  local popW = snap(math.min(px(370), ww - px(16)))
+  local rowH, gapY = listRowH(), snap(px(6))
   local vari = (U.histTab ~= 1)
   local rows = vari and VARI.list or HIST.items
   local n = #rows
@@ -1532,12 +1629,12 @@ function historyPopup(ax, ay, aw, ah)
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, px(6), px(6))
   ImGui.PushStyleColor(ctx, ImGui.Col_Border, C.ink)
   ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.bg)
-  if ImGui.BeginPopup(ctx, "##histpop") then
+  if ImGui.BeginPopup(ctx, "##histpop", ImGui.WindowFlags_NoMove) then
     local pdl = ImGui.GetWindowDrawList(ctx)
     local innerW = ImGui.GetContentRegionAvail(ctx)
     -- title row
     local tx, ty = ImGui.GetCursorScreenPos(ctx)
-    ImGui.PushFont(ctx, U.F.bold)
+    ImGui.PushFont(ctx, U.F.s17)
     local _, th = ImGui.CalcTextSize(ctx, "History")
     ImGui.DrawList_AddText(pdl, snap(tx + px(4)), textTop(ty + CH / 2, th), C.bright, "History")
     ImGui.PopFont(ctx)
@@ -1558,7 +1655,7 @@ function historyPopup(ax, ay, aw, ah)
       local ty = ((not on and over) and -snap(px(2))) or 0
       sprDraw(pdl, on and "tab_on" or (over and "tab_off_h" or "tab_off"), x, y, w, { tx = 0, ty = ty, ang = 0, sc = 1 })
       ImGui.PushFont(ctx, U.F.s14)
-      boxText(pdl, x, y + ty - snap(px(2)), w, CH, on and C.inkT or (over and C.bright or C.text), label, U.F.s14)      -- the pill body is a little above the middle of its box (outline and shadow below)
+      boxText(pdl, x, y + ty - snap(px(4.5)), w, CH, on and C.inkT or (over and C.bright or C.text), label, U.F.s17)      -- the pill body is a little above the middle of its box (outline and shadow below)
       ImGui.PopFont(ctx)
       return hit
     end
@@ -1588,11 +1685,11 @@ function historyPopup(ax, ay, aw, ah)
             historyClick(e)
             U.histClose = true
           end
-          listCard(dl, x, y, rw, rowH, ImGui.IsItemHovered(ctx))
+          local slide = listCard(dl, x, y, rw, rowH, ImGui.IsItemHovered(ctx), "h" .. k)
           tipFor("histrow")
           historyMenu(e)
           ImGui.PopID(ctx)
-          histRow(dl, x, y, rw, rowH, e)
+          histRow(dl, x + slide, y, rw, rowH, e)
           end
         end
         ImGui.PopStyleColor(ctx, 3)
@@ -1608,8 +1705,23 @@ function historyPopup(ax, ay, aw, ah)
         tipFor("histclear")
       end
     else
-      ImGui.PushFont(ctx, U.F.normal)
-      ImGui.TextColored(ctx, C.dim, vari and "Render with Variations to list them here." or "Render something and it shows up here.")
+      -- empty list: the message is larger and lighter, aligned left like the title (two lines when it does not fit)
+      ImGui.PushFont(ctx, U.F.s15)
+      local msg = vari and "Render with Variations to list them here." or "Render something and it shows up here."
+      local lines = { msg }
+      if ImGui.CalcTextSize(ctx, msg) > innerW - px(12) then
+        local mid = #msg // 2
+        local cut = msg:find(" ", mid, true) or mid
+        lines = { msg:sub(1, cut - 1), msg:sub(cut + 1) }
+      end
+      local mx0, my0 = ImGui.GetCursorScreenPos(ctx)
+      local lhh = ImGui.GetTextLineHeight(ctx)
+      local boxH = snap(px(16)) * 2 + #lines * lhh
+      for li, ln in ipairs(lines) do
+        local tw = ImGui.CalcTextSize(ctx, ln)
+        ImGui.DrawList_AddText(pdl, snap(mx0 + px(4)), snap(my0 + px(16) + (li - 1) * lhh), C.text, ln)
+      end
+      ImGui.Dummy(ctx, innerW, boxH)
       ImGui.PopFont(ctx)
     end
     if U.histClose then U.histClose = nil; ImGui.CloseCurrentPopup(ctx) end
@@ -1617,6 +1729,18 @@ function historyPopup(ax, ay, aw, ah)
   end
   ImGui.PopStyleColor(ctx, 2)
   ImGui.PopStyleVar(ctx, 5)
+end
+
+-- the History popup is drawn a little smaller than the window (more rows in the same space)
+function historyPopup(ax, ay, aw, ah)
+  local S0, F0 = U.S, U.F
+  local k = S0 * 0.85
+  local key = math.floor(k * 1000 + 0.5) .. FONT
+  LIST_STYLES[key] = LIST_STYLES[key] or styles(k)
+  U.S, U.F = k, LIST_STYLES[key]
+  local ok, err = pcall(historyPopupInner, ax, ay, aw, ah)
+  U.S, U.F = S0, F0
+  if not ok then error(err, 0) end
 end
 
 function chainClick(e)
@@ -1631,35 +1755,10 @@ function drawChains(w, h)
   if U.focusSearch then ImGui.SetKeyboardFocusHere(ctx) U.focusSearch = false end
   -- search field: background and hint drawn by hand; the typed text is moved so its
   -- capitals sit on the same centre line as every other label
-  local sx, sy = ImGui.GetCursorScreenPos(ctx)
-  sx, sy = math.floor(sx + 0.5), math.floor(sy + 0.5)
-  local fh = ImGui.GetFrameHeight(ctx)
-  local lh = ImGui.GetTextLineHeight(ctx)
-  local padY = (fh - lh) / 2
   local sw = w - rbw - px(6)
-  local dl = ImGui.GetWindowDrawList(ctx)
-  local active = U.searchActive
-  gummy(dl, sx, sy, sw, fh, snap(fh / 2), (active or U.searchHover) and C.hover or C.ctrl, 0)
-  local dy = textTop(sy + fh / 2, lh) - math.floor(sy + padY + 0.5)
-  ImGui.SetCursorScreenPos(ctx, sx, sy + dy)
-  ImGui.SetNextItemWidth(ctx, sw)
-  ImGui.PushStyleColor(ctx, ImGui.Col_FrameBg, 0)
-  ImGui.PushStyleColor(ctx, ImGui.Col_FrameBgHovered, 0)
-  ImGui.PushStyleColor(ctx, ImGui.Col_FrameBgActive, 0)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameBorderSize, 0)
-  local enter, s = ImGui.InputText(ctx, "##search", U.search, ImGui.InputTextFlags_EnterReturnsTrue)
-  ImGui.PopStyleVar(ctx)
-  ImGui.PopStyleColor(ctx, 3)
-  U.searchActive = ImGui.IsItemActive(ctx)
-  U.searchHover = ImGui.IsItemHovered(ctx)
+  U.searchSt = U.searchSt or {}
+  local enter, s = searchField("##search", "Search chains...", U.search, sw, U.searchSt, "search")
   U.search = s
-  tipFor("search")
-  if U.search == "" and not U.searchActive then
-    ImGui.DrawList_AddText(dl, math.floor(sx + ImGui.GetStyleVar(ctx, ImGui.StyleVar_FramePadding) + 0.5),
-                           textTop(sy + fh / 2, lh), C.faint, "Search chains...")
-  end
-  ImGui.SetCursorScreenPos(ctx, sx + sw, sy)
-  ImGui.Dummy(ctx, 0, fh)
   U.matches = chainMatches()
   if enter and U.matches[1] then chainClick(U.matches[1]) end
   ImGui.SameLine(ctx, 0, px(6))
@@ -1668,12 +1767,12 @@ function drawChains(w, h)
 
   local lh = h - ImGui.GetFrameHeight(ctx) - px(6)
   ImGui.PushStyleColor(ctx, ImGui.Col_ChildBg, 0)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, 0, px(4))
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, px(6), px(6))
   local vis = ImGui.BeginChild(ctx, "##chains", w, lh, ImGui.ChildFlags_AlwaysUseWindowPadding)
   ImGui.PopStyleVar(ctx)
   if vis then
     local dl = ImGui.GetWindowDrawList(ctx)
-    local rowH = snap(px(34))
+    local rowH = listRowH()
     ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, px(8), px(7))
     ImGui.PushStyleColor(ctx, ImGui.Col_Header, 0)
     ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, 0)
@@ -1682,13 +1781,35 @@ function drawChains(w, h)
       ImGui.TextColored(ctx, C.dim, (#LIB.items == 0) and "No .RfxChain files yet  ·  use Save chain"
                                                       or "No chain matches the search")
     end
+    -- two columns when the window is wide enough
+    local X0, Y0 = ImGui.GetCursorScreenPos(ctx)
+    X0, Y0 = snap(X0), snap(Y0)
+    local totW = ImGui.GetContentRegionAvail(ctx) - snap(px(3)) - sbRoom()
+    -- the cards are drawn smaller than the plugin cards so that more of them fit; 2 columns, 3 when the window is wide
+    local CHK = 0.78
+    local S0c, F0c = U.S, U.F
+    local gapC, gapR = snap(S0c * 8), snap(S0c * 6)
+    local NC = math.max(1, math.min(3, math.floor((totW + gapC) / (S0c * 215 + gapC))))
+    if NC == 1 and totW >= S0c * 330 then NC = 2 end
+    local ck = S0c * CHK
+    local ckey = math.floor(ck * 1000 + 0.5) .. FONT
+    LIST_STYLES[ckey] = LIST_STYLES[ckey] or styles(ck)
+    U.S, U.F = ck, LIST_STYLES[ckey]
+    rowH = listRowH()
+    local colW = (totW - gapC * (NC - 1)) // NC
     for k, e in ipairs(U.matches) do
-      local x, y = ImGui.GetCursorScreenPos(ctx)
-      x, y = snap(x), snap(y)
-      local rw = ImGui.GetContentRegionAvail(ctx) - snap(px(3)) - sbRoom()
+      local x, y, rw = X0, Y0 + (k - 1) * (rowH + gapR), totW
+      if NC >= 2 then
+        x, y = X0 + ((k - 1) % NC) * (colW + gapC), Y0 + ((k - 1) // NC) * (rowH + gapR)
+        rw = colW
+        ImGui.SetCursorScreenPos(ctx, x, y)
+      else
+        x, y = ImGui.GetCursorScreenPos(ctx); x, y = snap(x), snap(y)
+      end
       ImGui.PushID(ctx, k)
       if ImGui.Selectable(ctx, "##c", false, ImGui.SelectableFlags_None, rw, rowH) and not U.cdrag then chainClick(e) end
-      listCard(dl, x, y, rw, rowH, ImGui.IsItemHovered(ctx))
+      local over = ImGui.IsItemHovered(ctx)
+      local slide = listCard(dl, x, y, rw, rowH, over, "c" .. k)
       tipFor(e.template and "chainrowT" or "chainrow")
       if not U.cdrag and ImGui.IsItemActive(ctx) and ImGui.IsMouseDragging(ctx, ImGui.MouseButton_Left, px(5)) then
         U.cdrag = { entry = e, name = e.name }
@@ -1697,29 +1818,46 @@ function drawChains(w, h)
       -- same grid as CURRENT FX: | badge | gap | name ........ folder |
       local G = snap(px(8))
       local cy = y + snap(rowH / 2)
-      local bX, bW = x + snap(px(12)), snap(px(14))
+      local bX, bW = x + snap(px(12)) + slide, snap(px(14))
       local nameX = bX + bW + G
+      local spr = sprOn()
       if e.template then
         local bh = snap(px(16))
-        ImGui.DrawList_AddCircleFilled(dl, bX + bW / 2, cy, bh / 2, C.line, 20)
-        ImGui.DrawList_AddCircle(dl, bX + bW / 2, cy, bh / 2 - 1, C.ink, 20, 2)
+        if spr and SPRITES["num"] then
+          local S0 = U.S
+          U.S = bh / SPRITES["num"].ew
+          sprDraw(dl, "num", bX + (bW - bh) / 2, cy - bh / 2, 0)
+          U.S = S0
+        else
+          ImGui.DrawList_AddCircleFilled(dl, bX + bW / 2, cy, bh / 2, C.line, 20)
+          ImGui.DrawList_AddCircle(dl, bX + bW / 2, cy, bh / 2 - 1, C.ink, 20, 2)
+        end
         boxText(dl, bX, cy - bh / 2, bW, bh, C.inkT, "T", U.F.small)
+      elseif spr and SPRITES["led"] then
+        local sq, S0 = snap(px(12)), U.S
+        U.S = sq / SPRITES["led"].ew                    -- the picture is 18 px: scaled to 12 and centred on the row
+        sprDraw(dl, over and "led_h" or "led", bX + (bW - sq) / 2, cy - sq / 2, 0, { sc = over and 1.25 or 1 })
+        U.S = S0
       else
         ImGui.DrawList_AddCircleFilled(dl, bX + bW / 2, cy, snap(px(2.5)), C.dim)
       end
-      local nameTop = textTop(cy, ImGui.GetTextLineHeight(ctx))
-      local base = nameTop + ascPx(ImGui.GetTextLineHeight(ctx))
       ImGui.PushFont(ctx, U.F.small)
+      local sth = ImGui.GetTextLineHeight(ctx)
       local fw = (e.folder ~= "") and ImGui.CalcTextSize(ctx, e.folder) or 0
       if fw > 0 then
-        ImGui.DrawList_AddText(dl, snap(x + rw - G - snap(px(6)) - fw), topForBaseline(base, ImGui.GetTextLineHeight(ctx)), C.dim, e.folder)
+        ImGui.DrawList_AddText(dl, snap(x + slide + rw - G - snap(px(6)) - fw), textTop(cy, sth), C.dim, e.folder)
       end
       ImGui.PopFont(ctx)
-      ImGui.DrawList_PushClipRect(dl, nameX, y, x + rw - (fw > 0 and (fw + G * 2 + snap(px(6))) or G), y + rowH, true)
-      ImGui.DrawList_AddText(dl, nameX, textTop(cy, ImGui.GetTextLineHeight(ctx)), C.text, e.name)
+      ImGui.PushFont(ctx, U.F.s15)
+      local nlh = ImGui.GetTextLineHeight(ctx)
+      ImGui.DrawList_PushClipRect(dl, nameX, y, x + slide + rw - (fw > 0 and (fw + G * 2 + snap(px(6))) or G), y + rowH, true)
+      ImGui.DrawList_AddText(dl, nameX, textTop(cy, nlh), C.bright, e.name)
       ImGui.DrawList_PopClipRect(dl)
+      ImGui.PopFont(ctx)
     end
+    if NC >= 2 then ImGui.SetCursorScreenPos(ctx, X0, Y0 + ((#U.matches + NC - 1) // NC) * (rowH + gapR)) end
     ImGui.Dummy(ctx, 0, 0)
+    U.S, U.F = S0c, F0c
     ImGui.PopStyleColor(ctx, 3)
     ImGui.PopStyleVar(ctx)
     ImGui.EndChild(ctx)

@@ -46,7 +46,7 @@ end
 function lockedParams(hld, i)
   local lock = {}
   if r.TrackFX_GetParamFromIdent then
-    for _, id in ipairs({ ":wet", ":bypass", ":delta" }) do
+    for _, id in ipairs({ ":bypass" }) do      -- Wet and Delta are off by default (their names are in SKIP_NAMES) but can be switched on in the picker
       local k = r.TrackFX_GetParamFromIdent(hld, i, id)
       if k and k >= 0 then lock[k] = true end
     end
