@@ -10,7 +10,7 @@ SECTION = "GBFR_BeaRender"
 OLD_SECTION = "GBFR_AudioSuite"   -- settings of the old name, imported once
 HOLDER_NAME = "BEARENDER"
 OLD_HOLDER = "AUDIOSUITE"          -- track name used before the rename
-VERSION = "1.1.13"
+VERSION = "1.1.14"
 PV_MAX = 20                        -- most copies of the chain a Preview with Repeat plays (= Repeat maximum)
 TITLE = "GBFR BeaRender"
 

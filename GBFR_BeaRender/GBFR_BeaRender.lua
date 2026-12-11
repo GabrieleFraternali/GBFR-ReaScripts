@@ -1,7 +1,8 @@
 -- @description GBFR_BeaRender
 -- @author GBFR
--- @version 1.1.13
+-- @version 1.1.14
 -- @changelog
+--   1.1.14 Chaos parameter picker: the row lights up under the mouse and only the LED reacts to the click, names of parameters that stay still are darker, the title counts only the parameters you can see. The greyed-out Render button no longer shows a light line on top. New guide pictures
 --   1.1.13 Lists and menus now use the look of the script: History (Variations with a round play button), FX Chains (smaller cards, 2 or 3 columns when the window is wide), the Chaos parameter picker (round LEDs, no MIDI, Wet and Delta can be switched on), the right-click menus and the buttons, switches and fields in Settings. The scroll bars of the lists can be dragged with the mouse
 --   1.1.12 Right-click menu on the header: Dock, Layout, Settings and Close. Reset window size in Settings. Compact layout: bigger plugin cards and a new order of the menus when the window is narrow
 --   1.1.11 New Compact layout for small spaces (Settings > Layout, or the square button in the header). Plugins in columns, the window remembers its size in each layout, Dock and Undock with a right-click on the header, sharper window frame, clearer knobs in the Light theme

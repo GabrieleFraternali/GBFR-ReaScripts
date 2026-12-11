@@ -680,6 +680,12 @@ function varyPanelOpen(i)
   VP = P
 end
 
+-- parameters that are never listed: the MIDI controllers, REAPER's own Bypass and the plugin's own Bypass
+local function vpHidden(P, k)
+  local hay = (P.names[k] ~= "" and P.names[k] or ("Parameter " .. k)):lower()
+  return hay:find("^midi") ~= nil or (P.lock and P.lock[k - 1]) or hay == "bypass"
+end
+
 local function vpView(P)
   if P.view and P.viewQ == P.q then return P.view end
   local words = {}
@@ -687,8 +693,7 @@ local function vpView(P)
   local v = {}
   for k = 1, P.n do
     local hay = (P.names[k] ~= "" and P.names[k] or ("Parameter " .. k)):lower()
-    -- never listed: the MIDI controllers, REAPER's own Bypass and the plugin's own Bypass
-    local ok = not hay:find("^midi") and not (P.lock and P.lock[k - 1]) and hay ~= "bypass"
+    local ok = not vpHidden(P, k)
     for _, wd in ipairs(words) do if not hay:find(wd, 1, true) then ok = false break end end
     if ok then v[#v + 1] = k end
   end
@@ -719,6 +724,7 @@ function drawVaryPanel()
   ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.popup)
   ImGui.PushStyleColor(ctx, ImGui.Col_Header, 0)
   ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, 0)
+  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderActive, 0)
   local open = ImGui.BeginPopup(ctx, "##varypanel", ImGui.WindowFlags_NoMove)
   if open then
     local CH = ImGui.GetFrameHeight(ctx)
@@ -726,11 +732,17 @@ function drawVaryPanel()
     local dl = ImGui.GetWindowDrawList(ctx)
     -- title: plugin name, and how many parameters vary
     local count = 0
-    for k = 1, P.n do if (vpState(P, k)) then count = count + 1 end end
+    local shown = 0
+    for k = 1, P.n do
+      if not vpHidden(P, k) then
+        shown = shown + 1
+        if (vpState(P, k)) then count = count + 1 end
+      end
+    end
     local tx, ty = ImGui.GetCursorScreenPos(ctx)
     ImGui.PushFont(ctx, U.F.bold)
     local _, lh = ImGui.CalcTextSize(ctx, P.name)
-    local info = count .. " of " .. P.n .. " move"
+    local info = count .. " of " .. shown .. " move"
     ImGui.PushFont(ctx, U.F.small)
     local iw = ImGui.CalcTextSize(ctx, info)
     ImGui.PopFont(ctx)
@@ -780,19 +792,25 @@ function drawVaryPanel()
         local bx = x + snap(px(6))
         local by = cy - bs / 2
         local pover = ImGui.IsItemHovered(ctx) and not locked
+        local pheld = ImGui.IsItemActive(ctx) and not locked
+        if pover then                                    -- the whole row lights up under the mouse
+          ImGui.DrawList_AddRectFilled(cdl, x, y, x + rw, y + rowH, C.hover, snap(px(8)))
+        end
+        -- only the LED answers the click: it grows while the button is down
+        local lk = cssVec("vpled" .. k, { sc = pheld and 1.3 or 1 }, 0.18, EASE_SPRING).sc
         if sprOn() and SPRITES["led"] then
           -- the same round LED as the plugin cards: lit (aqua) = the parameter moves, grey = it stays
           local nmS = on and (pover and "led_h" or "led") or "led_byp"
           local S0, dd = U.S, snap(px(14))
           U.S = dd / SPRITES["led"].ew                 -- the picture is 18 px: scaled to the row, centred on the middle of the text line
-          sprDraw(cdl, nmS, bx + (bs - dd) / 2, cy - dd / 2, 0, { sc = pover and 1.25 or 1 })
+          sprDraw(cdl, nmS, bx + (bs - dd) / 2, cy - dd / 2, 0, { sc = lk })
           U.S = S0
         elseif on then
-          ImGui.DrawList_AddCircleFilled(cdl, bx + bs / 2, cy, bs / 2, pover and C.light or C.line, 20)
-          ImGui.DrawList_AddCircle(cdl, bx + bs / 2, cy, bs / 2 - LN / 2, C.ink, 20, LN)
+          ImGui.DrawList_AddCircleFilled(cdl, bx + bs / 2, cy, bs / 2 * lk, pover and C.light or C.line, 20)
+          ImGui.DrawList_AddCircle(cdl, bx + bs / 2, cy, (bs / 2 - LN / 2) * lk, C.ink, 20, LN)
         else
-          ImGui.DrawList_AddCircleFilled(cdl, bx + bs / 2, cy, bs / 2, locked and C.faint or C.offLed, 20)
-          ImGui.DrawList_AddCircle(cdl, bx + bs / 2, cy, bs / 2 - LN / 2, C.ink, 20, LN)
+          ImGui.DrawList_AddCircleFilled(cdl, bx + bs / 2, cy, bs / 2 * lk, locked and C.faint or C.offLed, 20)
+          ImGui.DrawList_AddCircle(cdl, bx + bs / 2, cy, (bs / 2 - LN / 2) * lk, C.ink, 20, LN)
         end
         local nm = P.names[k] ~= "" and P.names[k] or ("Parameter " .. k)
         ImGui.PushFont(ctx, U.F.s13)
@@ -809,7 +827,7 @@ function drawVaryPanel()
         end
         local o = VARYOVR[P.key] and VARYOVR[P.key][P.names[k]]
         ImGui.DrawList_PushClipRect(cdl, nx, y, right, y + rowH, true)
-        ImGui.DrawList_AddText(cdl, nx, textTop(cy, lineH), locked and C.faint or (o ~= nil and C.bright or C.text), nm)
+        ImGui.DrawList_AddText(cdl, nx, textTop(cy, lineH), locked and C.faint or (on and C.bright or C.dim), nm)       -- a parameter that stays still is darker
         ImGui.DrawList_PopClipRect(cdl)
         ImGui.PopFont(ctx)
       end
@@ -823,7 +841,8 @@ function drawVaryPanel()
     end
     ImGui.PopStyleVar(ctx, 2)
     ImGui.PopStyleColor(ctx)
-    -- buttons: All / None act on what the search shows
+    -- buttons: All / None act on what the search shows (the same room above them as below, down to the window edge)
+    ImGui.SetCursorPosY(ctx, ImGui.GetCursorPosY(ctx) + px(10))
     local bw = snap(px(58))
     if textButton("##vpall", "All", bw, CH) then
       for _, k in ipairs(view) do vpSet(P, k, true) end
@@ -847,7 +866,7 @@ function drawVaryPanel()
     if textButton("##vpdone", "Done", bw, CH, "accent") then ImGui.CloseCurrentPopup(ctx) end
     ImGui.EndPopup(ctx)
   end
-  ImGui.PopStyleColor(ctx, 4)
+  ImGui.PopStyleColor(ctx, 5)
   ImGui.PopStyleVar(ctx, 3)
   if not open then VP = nil end
 end

@@ -4,8 +4,8 @@
   <category name="Rendering">
     <reapack name="GBFR_BeaRender.lua" type="script" desc="GBFR_BeaRender">
       <metadata><description><![CDATA[Offline FX rendering for REAPER: select items, build a plugin chain, press RENDER and every item gets a new take with the chain printed into it. Requires ReaImGui.]]></description></metadata>
-      <version name="1.1.13" author="GBFR" time="2026-12-11T20:16:29Z">
-        <changelog><![CDATA[1.1.13 Lists and menus now use the look of the script: History (Variations with a round play button), FX Chains (smaller cards, 2 or 3 columns when the window is wide), the Chaos parameter picker (round LEDs, no MIDI, Wet and Delta can be switched on), the right-click menus and the buttons, switches and fields in Settings. The scroll bars of the lists can be dragged with the mouse]]></changelog>
+      <version name="1.1.14" author="GBFR" time="2026-12-11T20:52:05Z">
+        <changelog><![CDATA[1.1.14 Chaos parameter picker: the row lights up under the mouse and only the LED reacts to the click, names of parameters that stay still are darker, the title counts only the parameters you can see. The greyed-out Render button no longer shows a light line on top. New guide pictures]]></changelog>
         <source main="main" file="GBFR_BeaRender.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender.lua</source>
         <source main="main" file="GBFR_BeaRender - Preview.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Preview.lua</source>
         <source main="main" file="GBFR_BeaRender - Render.lua">https://raw.githubusercontent.com/GabrieleFraternali/GBFR-ReaScripts/main/GBFR_BeaRender/GBFR_BeaRender%20-%20Render.lua</source>

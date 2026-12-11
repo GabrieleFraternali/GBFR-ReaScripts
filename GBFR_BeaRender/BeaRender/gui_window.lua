@@ -620,7 +620,7 @@ function pill(label, w, h, accent, style, suffix, sub, again)
   elseif accent then fill, fg = over and C.light or C.line, C.white
   else fill, fg = over and C.paperH or C.paper, C.paperT end
   local st = (style == "off") and 0 or (held and 2 or (over and 1 or 0))
-  local by = gummy(dl, x, y, w, h, snap(h / 2), fill, st, { hi = (accent or style == "warn") and true or false })
+  local by = gummy(dl, x, y, w, h, snap(h / 2), fill, st, { hi = (style ~= "off") and (accent or style == "warn") and true or false })
   if not accent and label ~= "" then
     -- letter-spaced label, centred on the whole word (with the Repeat tag beside it)
     ImGui.PushFont(ctx, U.F.s20)
